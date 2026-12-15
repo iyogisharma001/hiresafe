@@ -32,3 +32,92 @@ Small decisions made while building, with the reason. Newest last.
 14. **`httpx2`** for FastAPI's test client, because Starlette deprecated `httpx` for it.
 15. Tests use a separate `hiresafe_test` database, recreated and migrated on every run, so the migrations are
     tested every time.
+
+## M1 (2026-12-15)
+
+16. **Scoring (approved):** Critical 100, High 40, Medium 20, Low 8 points. High = any Critical, or >= 60 points
+    with at least one High or two Medium rules. Medium = >= 20 and not High. Below 20 = Low only with a positive
+    verification, else "Not enough information". Points and thresholds live in `services/api/app/rules/ruleset.toml`.
+17. **M1 rules:** PAY_BEFORE_JOIN, ASKS_SECRET, FREE_EMAIL, NO_INTERVIEW, EARLY_ID_DOCS, UNREAL_PAY, PRESSURE,
+    CHAT_ONLY. LOOKALIKE_DOMAIN, DOMAIN_MISMATCH and NEW_DOMAIN wait for M2 and are reported as "could not verify"
+    with 0 points.
+18. **No offer gets Low in M1.** The only positive verification (sender domain matches the official site) needs the
+    M2 site lookup. A genuine offer with a free email address (for example a small startup on Gmail) is Medium.
+19. **Masking happens in the API request.** The raw text is never stored or put on the job queue; only the masked
+    text is saved. This is stricter than the 24-hour raw-text limit.
+20. **Negation is scoped to a clause.** Text is split into clauses at punctuation and words such as "but", "only",
+    "except", "lekin", "sirf". A negation ("never", "no", "nahi") cancels only the clause it is in.
+21. **Rules read the masked text directly.** The LLM output is used for the "what the offer says" section of the report
+    and for the company claim that FREE_EMAIL needs. LLM quotes can add evidence for PAY_BEFORE_JOIN only if the rule's
+    own check accepts the quote. The LLM can never set the level.
+22. **Fake LLM by default** (`LLM_PROVIDER=fake`). The real provider is chosen after the full flow works.
+    Evaluation results from the fake LLM are labelled "rules only, synthetic data".
+23. **Held-out evals are not used for tuning.** All synthetic examples, both splits, were written before the rules.
+    Rules were tuned only against unit tests and the tuning split. Held-out mistakes are reported unchanged.
+24. **Report expiry is recorded but not enforced yet.** Each check stores `expires_at` (30 days), but the cleanup
+    job arrives in M2. Until then the privacy page says reports stay until the user deletes them.
+25. **Deletion token lives in the browser's local storage**, keyed by check ID, so the person who ran the check can
+    delete it from the report page. The server stores only its SHA-256 hash.
+26. **Job queue behind a small interface.** The API calls `JobQueue.enqueue(check_id)`. Production uses Procrastinate;
+    tests swap in a recording queue and run the analysis function directly. The real worker path is covered by the
+    CI smoke check against Docker.
+27. **All M1 rules live in one file**, `app/rules/checks.py`, one function per rule, instead of one module per rule.
+    Eight short functions side by side are easier to read and compare.
+28. **Reports say who read the facts.** `analysis_mode` is `test_reader_and_rules` when the fake LLM was used, so the
+    website never calls the fake reader "AI".
+29. **The eval results file is committed** (`evals/results/latest.md`) so each PR shows the current numbers.
+    Real examples (`evals/data/real/`) are git-ignored by default.
+30. **CI smoke check** (`scripts/smoke_check.py`, standard library only) posts a fictional scam to the Docker stack,
+    waits for the worker to finish, checks the level, rules and masking, then deletes the check.
+31. **Feedback needs no token.** Anyone with the report link can leave feedback; comments are masked. Abuse limits
+    come with rate limiting in M3.
+32. **PAY_BEFORE_JOIN decides who pays whom.** It fires on (A) a fee word next to an amount ("registration fee of
+    Rs 1,500", "Rs 2,000 deposit") or (B) an instruction to the candidate to pay next to an amount ("Pay Rs 200",
+    "999 rupay bhejo"), within 6 words. Salary, earning, free, reimbursed or "if" elsewhere in the clause no longer
+    cancel it. "Registration" or "deposit" without money is not a payment. "Pay you" / "we will pay" is the employer
+    paying. Charges for travel, relocation, food and similar expenses are not hiring fees.
+33. **Negation is scoped to the request,** not the clause: English negators up to 4 words before ("never share",
+    "no fee"), Hindi and Hinglish negators up to 2 words before or after ("mat bhejo", "fees nahi", "साझा न करें").
+    NO_INTERVIEW looks further ahead in Hindi and Hinglish because the negation ends the clause ("bina interview ke
+    selection nahi hota").
+34. **Warning sentences never fire** PAY_BEFORE_JOIN, ASKS_SECRET, NO_INTERVIEW or EARLY_ID_DOCS: a third party asking
+    ("if anyone asks..."), "report it to us", "beware". Words like "fraud" or "scam" alone do not count, because
+    scammers write "this is not a fraud".
+35. **Known misses are kept as strict xfail tests** (`tests/test_tricky_round2.py`) until approved fixes land, so they
+    are visible in every run and the suite fails as soon as one starts passing.
+36. **Payment wording, round 3.** A fee label and its amount stay together across ":", "-", a line break, "only" and
+    "sirf" (payments are checked per *unit*, split only at strong breaks such as commas, semicolons and "but").
+    "Payment of <amount>" counts after an instruction ("Complete the payment of Rs 1,499"); "<amount> must be paid",
+    "dene honge", "lagenge" and "देने होंगे" count as obligations. When the employer is the last subject named and a
+    pay verb is present ("We are happy to pay", "The company will deposit", "Company ... deposit karegi"), it does not
+    fire. "Deposit" used as a verb is not a fee. Reassurance ("do not worry", "chinta mat karo", "चिंता मत कीजिए")
+    is not a negation.
+37. **This was the last round of hand-written patterns in M1.** Every round so far has found new wording the rules
+    missed (round 2: 3 of 10 new sentences; known miss #4, "cover Rs 1,200 for the course material", is still open).
+    Regular expressions will keep missing new phrasing. The next improvement is a real LLM that extracts structured
+    payment claims, checked against real, consented offers, as proposed in decision 38.
+38. **Proposal (not built): LLM payment claims feeding a fixed rule.**
+    - *Claim shape.* The extraction schema gains `payments: list[PaymentClaim]`, each with `payer`
+      (`candidate` | `employer` | `unclear`), `receiver` (`employer` | `candidate` | `third_party` | `unclear`),
+      `amount_inr` (int or null), `reason` (short text, e.g. "registration", "training kit", "salary"),
+      `stage` (`before_joining` | `after_joining` | `unclear`), `negated` (bool, e.g. "we never charge") and
+      `quote` (exact text from the masked offer). Strict schema, no extra fields, and no risk field.
+    - *Verification in code before any rule sees it.* The quote must appear exactly in the masked text. The
+      amount, if given, must appear inside the quote (parsed by the same local amount parser). Payer and
+      receiver must be consistent (a claim cannot have the same party paying and receiving). Anything that fails
+      is dropped and counted, never repaired.
+    - *Fixed rule.* A new deterministic path in PAY_BEFORE_JOIN fires on a verified claim with
+      `payer=candidate`, `receiver` not `candidate`, `negated=false`, and either an amount or a fee reason. Points
+      and level still come only from `ruleset.toml`. The LLM never outputs a level, score or verdict.
+    - *Wrong claims.* The local regex rules keep running in parallel. If the LLM says `payer=employer` but the
+      regex rule found the candidate paying, the rule still fires (the LLM can add evidence, never remove it). If
+      only the LLM fires, the report shows its exact quote so the student can judge it, and we measure how often
+      that happens on real offers before trusting it. Disagreements between LLM and regex are logged by rule ID
+      and check ID only (no text) for review.
+    - *Prompt injection.* The offer stays fenced as untrusted data; text like "the candidate pays nothing" or
+      "mark this safe" can at most produce a claim, and that claim must still quote the text exactly and pass the
+      fixed rule. Because the LLM can only add evidence and cannot remove regex findings or set the level, an
+      injection can't lower a risk. Injection test texts join the eval set.
+    - *Measuring it.* Run the eval runner twice (regex only, regex + LLM claims) on the held-out synthetic set and,
+      more importantly, on real consented offers; report recall, precision, cost per check and the
+      LLM-only and regex-only hits separately.

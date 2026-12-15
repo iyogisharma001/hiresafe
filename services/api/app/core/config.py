@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://hiresafe:hiresafe@localhost:5435/hiresafe"
     # Comma-separated list of origins allowed to call the API from a browser.
     cors_origins: str = "http://localhost:3000"
+    # "fake" needs no key. A real provider is added later.
+    llm_provider: str = "fake"
+    # Reports record an expiry date; the cleanup job that enforces it arrives in M2.
+    report_retention_days: int = 30
+    max_offer_chars: int = 20_000
+    min_offer_chars: int = 20
 
     @property
     def cors_origin_list(self) -> list[str]:

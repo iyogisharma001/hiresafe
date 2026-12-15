@@ -44,10 +44,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Check */
+        post: operations["create_check_v1_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checks/{check_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Check */
+        get: operations["get_check_v1_checks__check_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Check */
+        delete: operations["delete_check_v1_checks__check_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checks/{check_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give Feedback */
+        post: operations["give_feedback_v1_checks__check_id__feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CheckResponse */
+        CheckResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            report: components["schemas"]["Report"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "partial" | "complete" | "failed";
+        };
+        /** CreateCheckRequest */
+        CreateCheckRequest: {
+            /** Text */
+            text: string;
+        };
+        /** CreateCheckResponse */
+        CreateCheckResponse: {
+            /** Deletion Token */
+            deletion_token: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "partial" | "complete" | "failed";
+        };
+        /** Evidence */
+        Evidence: {
+            /** End */
+            end: number;
+            /** Quote */
+            quote: string;
+            /** Start */
+            start: number;
+        };
+        /**
+         * ExtractedDetails
+         * @description What the offer says, from verified LLM claims. Empty when AI extraction failed.
+         */
+        ExtractedDetails: {
+            /** Company */
+            company?: string | null;
+            /**
+             * Deadlines
+             * @default []
+             */
+            deadlines: string[];
+            /**
+             * Documents Requested
+             * @default []
+             */
+            documents_requested: string[];
+            /**
+             * Fees Requested
+             * @default []
+             */
+            fees_requested: string[];
+            /** Role */
+            role?: string | null;
+            /** Salary */
+            salary?: string | null;
+            /** Sender Domain */
+            sender_domain?: string | null;
+        };
+        /** FeedbackRequest */
+        FeedbackRequest: {
+            /** Comment */
+            comment?: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "correct" | "wrong" | "unsure";
+        };
+        /** FeedbackResponse */
+        FeedbackResponse: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "saved";
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** HealthResponse */
         HealthResponse: {
             /**
@@ -55,6 +214,95 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** NotVerified */
+        NotVerified: {
+            /** Reason */
+            reason: string;
+            /** Rule Id */
+            rule_id: string | null;
+            /** Title */
+            title: string;
+        };
+        /** Reason */
+        Reason: {
+            /** Evidence */
+            evidence: components["schemas"]["Evidence"][];
+            /** Explanation */
+            explanation: string;
+            /** Points */
+            points: number;
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "critical" | "high" | "medium" | "low";
+            /** Title */
+            title: string;
+        };
+        /** Report */
+        Report: {
+            /**
+             * Analysis Mode
+             * @enum {string}
+             */
+            analysis_mode: "ai_and_rules" | "test_reader_and_rules" | "rules_only";
+            /** Checked */
+            checked: string[];
+            /** Confirm Question */
+            confirm_question?: string | null;
+            /** Could Not Verify */
+            could_not_verify: components["schemas"]["NotVerified"][];
+            /** Disclaimer */
+            disclaimer: string;
+            extracted: components["schemas"]["ExtractedDetails"];
+            /** Follow Up Note */
+            follow_up_note?: string | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "hi" | "hinglish";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "high" | "medium" | "low" | "not_enough_information";
+            /** Level Label */
+            level_label: string;
+            /** Masked Text */
+            masked_text: string;
+            /** Masking Note */
+            masking_note: string;
+            /** Next Steps */
+            next_steps: string[];
+            /** Partial */
+            partial: boolean;
+            /** Payment Warning */
+            payment_warning?: string | null;
+            /** Points */
+            points: number;
+            /** Reasons */
+            reasons: components["schemas"]["Reason"][];
+            /** Ruleset Version */
+            ruleset_version: string;
+            /** Summary */
+            summary: string;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
         };
     };
     responses: never;
@@ -109,6 +357,164 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    create_check_v1_checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_check_v1_checks__check_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_check_v1_checks__check_id__delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-deletion-token": string;
+            };
+            path: {
+                check_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_feedback_v1_checks__check_id__feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

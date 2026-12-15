@@ -1,26 +1,46 @@
 """FastAPI application entry point: `uvicorn app.main:app`."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health
+from app.api import checks, health
 from app.core.config import get_settings
 from app.core.errors import RequestIdMiddleware, install_error_handlers
+from app.jobs.queue import JobQueue
 
 
-def create_app() -> FastAPI:
+def create_app(job_queue: JobQueue | None = None) -> FastAPI:
+    """Build the app. Tests pass their own job_queue; production uses Procrastinate."""
     settings = get_settings()
-    app = FastAPI(title="HireSafe API", version="0.1.0")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if job_queue is not None:
+            app.state.job_queue = job_queue
+            yield
+            return
+        from app.jobs.app import app as jobs_app
+        from app.jobs.queue import ProcrastinateQueue
+
+        async with jobs_app.open_async():
+            app.state.job_queue = ProcrastinateQueue()
+            yield
+
+    app = FastAPI(title="HireSafe API", version="0.2.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "X-Deletion-Token"],
         expose_headers=["X-Request-ID"],
     )
     app.add_middleware(RequestIdMiddleware)
     install_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(checks.router)
     return app
 
 

@@ -1,0 +1,100 @@
+import { render, screen } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { makeReport } from "@/test/fixtures";
+import { ReportDetails } from "./ReportDetails";
+
+test("shows level as text with an icon, summary, evidence and next steps", () => {
+  const { container } = render(<ReportDetails report={makeReport()} />);
+  const badge = container.querySelector("[data-level='high']");
+  expect(badge?.textContent).toContain("High risk");
+  expect(badge?.querySelector("[aria-hidden='true']")).not.toBeNull();
+  expect(screen.getByText(/asks you to pay Rs 2,999 before joining/)).toBeDefined();
+  expect(screen.getAllByText("Pay Rs 2,999 registration fee for your laptop.").length).toBeGreaterThan(0);
+  expect(screen.getByText(/1930/)).toBeDefined();
+  expect(screen.getByText("Domain was registered very recently:")).toBeDefined();
+});
+
+test("offer text is rendered as text, never as HTML", () => {
+  const { container } = render(<ReportDetails report={makeReport()} />);
+  expect(container.querySelector("img")).toBeNull();
+  expect(container.textContent).toContain("<img src=x onerror=alert(1)>");
+});
+
+test("highlights evidence in the checked message", () => {
+  const { container } = render(<ReportDetails report={makeReport()} />);
+  const marks = Array.from(container.querySelectorAll("mark")).map((m) => m.textContent);
+  expect(marks).toContain("Pay Rs 2,999 registration fee for your laptop.");
+});
+
+test("partial results say the report uses rules only", () => {
+  render(<ReportDetails report={makeReport({ partial: true, analysis_mode: "rules_only" })} />);
+  expect(screen.getByText(/Partial result/)).toBeDefined();
+});
+
+test("no warning signs keeps the cautious wording", () => {
+  const summary =
+    "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents.";
+  const { container } = render(
+    <ReportDetails
+      report={makeReport({
+        level: "not_enough_information",
+        level_label: "Not enough information",
+        summary,
+        reasons: [],
+      })}
+    />,
+  );
+  expect(container.querySelector("[data-level='not_enough_information']")?.textContent).toContain(
+    "Not enough information",
+  );
+  expect(screen.getByText(summary)).toBeDefined();
+  expect(screen.queryByRole("heading", { name: "Why" })).toBeNull();
+});
+
+test("the fake reader is never described as AI", () => {
+  render(<ReportDetails report={makeReport()} />);
+  expect(screen.getByText(/built-in test reader \(no AI yet\)/)).toBeDefined();
+});
+
+const CONFIRM =
+  "Before I continue, please confirm in writing: is there any fee, deposit or paid training at any stage?";
+
+test("payment warning is shown when the internship asks for money", () => {
+  render(
+    <ReportDetails report={makeReport({ payment_warning: "This internship asks you to pay Rs 2,999." })} />,
+  );
+  expect(screen.getByText("This internship asks you to pay Rs 2,999.")).toBeDefined();
+});
+
+test("no warning signs shows the late-payment note and the question to copy", () => {
+  const note =
+    "Some fake internships ask for money only at the last step. Check again if they mention any payment.";
+  render(
+    <ReportDetails
+      report={makeReport({
+        level: "not_enough_information",
+        level_label: "Not enough information",
+        reasons: [],
+        follow_up_note: note,
+        confirm_question: CONFIRM,
+      })}
+    />,
+  );
+  expect(screen.getByText(note)).toBeDefined();
+  expect(screen.getByText(CONFIRM)).toBeDefined();
+  expect(screen.getByRole("button", { name: "Copy question" })).toBeDefined();
+});
+
+test("medium reports show the question to copy", () => {
+  render(
+    <ReportDetails
+      report={makeReport({ level: "medium", level_label: "Medium risk", confirm_question: CONFIRM })}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Copy question" })).toBeDefined();
+});
+
+test("high reports do not show the question to copy", () => {
+  render(<ReportDetails report={makeReport({ confirm_question: null })} />);
+  expect(screen.queryByRole("button", { name: "Copy question" })).toBeNull();
+});

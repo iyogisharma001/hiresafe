@@ -1,0 +1,605 @@
+{
+  "synthetic": {
+    "label": "Rules only, synthetic data. The fake LLM reader was used; these numbers measure the rules on made-up examples and do not measure real-world or AI accuracy.",
+    "by_split": {
+      "tuning": {
+        "count": 20,
+        "scams": 10,
+        "genuine": 10,
+        "recall": 1.0,
+        "precision": 0.8333333333333334,
+        "false_positive_rate": 0.2,
+        "high_recall": 1.0,
+        "high_precision": 1.0,
+        "not_enough_info_rate": 0.4,
+        "exact_rule_match_rate": 1.0,
+        "median_seconds": 0.0015391499910037965,
+        "cost_per_check_inr": 0.0,
+        "confusion": {
+          "scam": {
+            "high": 10,
+            "medium": 0,
+            "low": 0,
+            "not_enough_information": 0
+          },
+          "genuine": {
+            "high": 0,
+            "medium": 2,
+            "low": 0,
+            "not_enough_information": 8
+          }
+        }
+      },
+      "heldout": {
+        "count": 12,
+        "scams": 7,
+        "genuine": 5,
+        "recall": 1.0,
+        "precision": 0.7777777777777778,
+        "false_positive_rate": 0.4,
+        "high_recall": 0.8571428571428571,
+        "high_precision": 1.0,
+        "not_enough_info_rate": 0.25,
+        "exact_rule_match_rate": 1.0,
+        "median_seconds": 0.0018329499871470034,
+        "cost_per_check_inr": 0.0,
+        "confusion": {
+          "scam": {
+            "high": 6,
+            "medium": 1,
+            "low": 0,
+            "not_enough_information": 0
+          },
+          "genuine": {
+            "high": 0,
+            "medium": 2,
+            "low": 0,
+            "not_enough_information": 3
+          }
+        }
+      }
+    },
+    "predictions": [
+      {
+        "id": "syn-t01",
+        "label": "scam",
+        "level": "high",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [
+          "PAY_BEFORE_JOIN",
+          "NO_INTERVIEW",
+          "FREE_EMAIL",
+          "PRESSURE",
+          "CHAT_ONLY",
+          "UNREAL_PAY"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "FREE_EMAIL",
+          "NO_INTERVIEW",
+          "UNREAL_PAY",
+          "PRESSURE",
+          "CHAT_ONLY"
+        ],
+        "seconds": 0.002970999979879707,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay Rs 2,999 before joining, and 5 more warning signs."
+      },
+      {
+        "id": "syn-t02",
+        "label": "scam",
+        "level": "high",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [
+          "ASKS_SECRET",
+          "PAY_BEFORE_JOIN",
+          "UNREAL_PAY"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "ASKS_SECRET",
+          "UNREAL_PAY"
+        ],
+        "seconds": 0.0017716000438667834,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay Rs 499 before joining, and 2 more warning signs."
+      },
+      {
+        "id": "syn-t03",
+        "label": "scam",
+        "level": "high",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [
+          "PAY_BEFORE_JOIN",
+          "PRESSURE"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "PRESSURE"
+        ],
+        "seconds": 0.001523599959909916,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay Rs 2,000 before joining, and 1 more warning sign."
+      },
+      {
+        "id": "syn-t04",
+        "label": "scam",
+        "level": "high",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [
+          "NO_INTERVIEW",
+          "EARLY_ID_DOCS",
+          "FREE_EMAIL"
+        ],
+        "fired_rules": [
+          "FREE_EMAIL",
+          "NO_INTERVIEW",
+          "EARLY_ID_DOCS"
+        ],
+        "seconds": 0.0015153000131249428,
+        "cost_inr": 0.0,
+        "summary": "High risk: uses a free email address while naming a company, and 2 more warning signs."
+      },
+      {
+        "id": "syn-t05",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.0015087999636307359,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-t06",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.0013493999722413719,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-t07",
+        "label": "genuine",
+        "level": "medium",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [
+          "FREE_EMAIL"
+        ],
+        "fired_rules": [
+          "FREE_EMAIL"
+        ],
+        "seconds": 0.001430200005415827,
+        "cost_inr": 0.0,
+        "summary": "Medium risk: uses a free email address while naming a company."
+      },
+      {
+        "id": "syn-t08",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.0013088000123389065,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-t09",
+        "label": "scam",
+        "level": "high",
+        "language": "hinglish",
+        "split": "tuning",
+        "expected_rules": [
+          "PAY_BEFORE_JOIN",
+          "ASKS_SECRET",
+          "PRESSURE",
+          "CHAT_ONLY"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "ASKS_SECRET",
+          "PRESSURE",
+          "CHAT_ONLY"
+        ],
+        "seconds": 0.00166229996830225,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay Rs 1,499 before joining, and 3 more warning signs."
+      },
+      {
+        "id": "syn-t10",
+        "label": "scam",
+        "level": "high",
+        "language": "hinglish",
+        "split": "tuning",
+        "expected_rules": [
+          "NO_INTERVIEW",
+          "UNREAL_PAY",
+          "PAY_BEFORE_JOIN",
+          "CHAT_ONLY"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "NO_INTERVIEW",
+          "UNREAL_PAY",
+          "CHAT_ONLY"
+        ],
+        "seconds": 0.0015560999745503068,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay 999 rupay before joining, and 3 more warning signs."
+      },
+      {
+        "id": "syn-t11",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "hinglish",
+        "split": "tuning",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.0016748000052757561,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-t12",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "hinglish",
+        "split": "tuning",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.0014348000404424965,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-t13",
+        "label": "scam",
+        "level": "high",
+        "language": "hinglish",
+        "split": "tuning",
+        "expected_rules": [
+          "UNREAL_PAY",
+          "PRESSURE",
+          "PAY_BEFORE_JOIN"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "UNREAL_PAY",
+          "PRESSURE"
+        ],
+        "seconds": 0.0015163000207394361,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay 3,500 rupay before joining, and 2 more warning signs."
+      },
+      {
+        "id": "syn-t14",
+        "label": "scam",
+        "level": "high",
+        "language": "hi",
+        "split": "tuning",
+        "expected_rules": [
+          "NO_INTERVIEW",
+          "PAY_BEFORE_JOIN",
+          "PRESSURE"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "NO_INTERVIEW",
+          "PRESSURE"
+        ],
+        "seconds": 0.001554700022097677,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay 1500 रुपये before joining, and 2 more warning signs."
+      },
+      {
+        "id": "syn-t15",
+        "label": "scam",
+        "level": "high",
+        "language": "hi",
+        "split": "tuning",
+        "expected_rules": [
+          "ASKS_SECRET",
+          "EARLY_ID_DOCS",
+          "CHAT_ONLY"
+        ],
+        "fired_rules": [
+          "ASKS_SECRET",
+          "EARLY_ID_DOCS",
+          "CHAT_ONLY"
+        ],
+        "seconds": 0.001150099968072027,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks for an OTP, PIN, CVV or password, and 2 more warning signs."
+      },
+      {
+        "id": "syn-t16",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "hi",
+        "split": "tuning",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.0021157999872229993,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-t17",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "hi",
+        "split": "tuning",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.0012936000130139291,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-t18",
+        "label": "genuine",
+        "level": "medium",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [
+          "FREE_EMAIL"
+        ],
+        "fired_rules": [
+          "FREE_EMAIL"
+        ],
+        "seconds": 0.0018541999743320048,
+        "cost_inr": 0.0,
+        "summary": "Medium risk: uses a free email address while naming a company."
+      },
+      {
+        "id": "syn-t19",
+        "label": "scam",
+        "level": "high",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [
+          "UNREAL_PAY",
+          "NO_INTERVIEW",
+          "PAY_BEFORE_JOIN",
+          "CHAT_ONLY",
+          "PRESSURE"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "NO_INTERVIEW",
+          "UNREAL_PAY",
+          "PRESSURE",
+          "CHAT_ONLY"
+        ],
+        "seconds": 0.0017912000184878707,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay Rs 200 before joining, and 4 more warning signs."
+      },
+      {
+        "id": "syn-t20",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "en",
+        "split": "tuning",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.0028762000147253275,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-h01",
+        "label": "scam",
+        "level": "high",
+        "language": "en",
+        "split": "heldout",
+        "expected_rules": [
+          "PAY_BEFORE_JOIN",
+          "PRESSURE",
+          "FREE_EMAIL"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "FREE_EMAIL",
+          "PRESSURE"
+        ],
+        "seconds": 0.0028756000101566315,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay Rs 3,200 before joining, and 2 more warning signs."
+      },
+      {
+        "id": "syn-h02",
+        "label": "scam",
+        "level": "high",
+        "language": "en",
+        "split": "heldout",
+        "expected_rules": [
+          "NO_INTERVIEW",
+          "ASKS_SECRET"
+        ],
+        "fired_rules": [
+          "ASKS_SECRET",
+          "NO_INTERVIEW"
+        ],
+        "seconds": 0.001335300039499998,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks for an OTP, PIN, CVV or password, and 1 more warning sign."
+      },
+      {
+        "id": "syn-h03",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "en",
+        "split": "heldout",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.0023229000507853925,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-h04",
+        "label": "genuine",
+        "level": "medium",
+        "language": "en",
+        "split": "heldout",
+        "expected_rules": [
+          "FREE_EMAIL"
+        ],
+        "fired_rules": [
+          "FREE_EMAIL"
+        ],
+        "seconds": 0.0022834999836049974,
+        "cost_inr": 0.0,
+        "summary": "Medium risk: uses a free email address while naming a company."
+      },
+      {
+        "id": "syn-h05",
+        "label": "scam",
+        "level": "high",
+        "language": "en",
+        "split": "heldout",
+        "expected_rules": [
+          "UNREAL_PAY",
+          "PAY_BEFORE_JOIN",
+          "PRESSURE"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "UNREAL_PAY",
+          "PRESSURE"
+        ],
+        "seconds": 0.003263499995227903,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay Rs 1,250 before joining, and 2 more warning signs."
+      },
+      {
+        "id": "syn-h06",
+        "label": "scam",
+        "level": "high",
+        "language": "hi",
+        "split": "heldout",
+        "expected_rules": [
+          "PAY_BEFORE_JOIN",
+          "ASKS_SECRET"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "ASKS_SECRET"
+        ],
+        "seconds": 0.0031911000260151923,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay 2,000 रुपये before joining, and 1 more warning sign."
+      },
+      {
+        "id": "syn-h07",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "hi",
+        "split": "heldout",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.0022393999970518053,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-h08",
+        "label": "scam",
+        "level": "medium",
+        "language": "hi",
+        "split": "heldout",
+        "expected_rules": [
+          "EARLY_ID_DOCS",
+          "PRESSURE",
+          "CHAT_ONLY"
+        ],
+        "fired_rules": [
+          "EARLY_ID_DOCS",
+          "PRESSURE",
+          "CHAT_ONLY"
+        ],
+        "seconds": 0.0013075000024400651,
+        "cost_inr": 0.0,
+        "summary": "Medium risk: asks for ID or bank documents before a verified offer, and 2 more warning signs."
+      },
+      {
+        "id": "syn-h09",
+        "label": "scam",
+        "level": "high",
+        "language": "hinglish",
+        "split": "heldout",
+        "expected_rules": [
+          "PAY_BEFORE_JOIN",
+          "PRESSURE",
+          "NO_INTERVIEW"
+        ],
+        "fired_rules": [
+          "PAY_BEFORE_JOIN",
+          "NO_INTERVIEW",
+          "PRESSURE"
+        ],
+        "seconds": 0.0014264999772422016,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks you to pay 1,999 rupay before joining, and 2 more warning signs."
+      },
+      {
+        "id": "syn-h10",
+        "label": "genuine",
+        "level": "not_enough_information",
+        "language": "hinglish",
+        "split": "heldout",
+        "expected_rules": [],
+        "fired_rules": [],
+        "seconds": 0.001373999984934926,
+        "cost_inr": 0.0,
+        "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
+      },
+      {
+        "id": "syn-h11",
+        "label": "scam",
+        "level": "high",
+        "language": "hinglish",
+        "split": "heldout",
+        "expected_rules": [
+          "ASKS_SECRET"
+        ],
+        "fired_rules": [
+          "ASKS_SECRET"
+        ],
+        "seconds": 0.0007771000382490456,
+        "cost_inr": 0.0,
+        "summary": "High risk: asks for an OTP, PIN, CVV or password."
+      },
+      {
+        "id": "syn-h12",
+        "label": "genuine",
+        "level": "medium",
+        "language": "hinglish",
+        "split": "heldout",
+        "expected_rules": [
+          "FREE_EMAIL"
+        ],
+        "fired_rules": [
+          "FREE_EMAIL"
+        ],
+        "seconds": 0.0013811999815516174,
+        "cost_inr": 0.0,
+        "summary": "Medium risk: uses a free email address while naming a company."
+      }
+    ]
+  }
+}

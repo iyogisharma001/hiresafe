@@ -5,6 +5,7 @@ Postgres server as DATABASE_URL. It is created fresh for each test run and
 migrated with Alembic, so the migrations are tested too.
 """
 
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -46,17 +47,35 @@ def database_url() -> Iterator[str]:
     admin.dispose()
 
 
-@pytest.fixture
-def client(database_url: str) -> Iterator[TestClient]:
-    engine = create_engine(database_url)
-    factory = sessionmaker(bind=engine)
+class RecordingQueue:
+    """Stands in for Procrastinate in API tests: records which checks were queued."""
 
+    def __init__(self) -> None:
+        self.queued: list[uuid.UUID] = []
+
+    async def enqueue(self, check_id: uuid.UUID) -> None:
+        self.queued.append(check_id)
+
+
+@pytest.fixture
+def queue() -> RecordingQueue:
+    return RecordingQueue()
+
+
+@pytest.fixture
+def session_factory(database_url: str) -> Iterator[sessionmaker[Session]]:
+    engine = create_engine(database_url)
+    yield sessionmaker(bind=engine, expire_on_commit=False)
+    engine.dispose()
+
+
+@pytest.fixture
+def client(session_factory: sessionmaker[Session], queue: RecordingQueue) -> Iterator[TestClient]:
     def override_session() -> Iterator[Session]:
-        with factory() as session:
+        with session_factory() as session:
             yield session
 
-    app = create_app()
+    app = create_app(job_queue=queue)
     app.dependency_overrides[get_session] = override_session
     with TestClient(app) as test_client:
         yield test_client
-    engine.dispose()
