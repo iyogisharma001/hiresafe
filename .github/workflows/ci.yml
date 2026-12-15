@@ -42,6 +42,8 @@ jobs:
       - run: ruff format --check .
       - run: mypy
       - run: pytest
+      - name: Evaluation report (rules only, synthetic data)
+        run: python -m scripts.run_evals
       - name: OpenAPI schema is up to date
         run: |
           python -m scripts.export_openapi
@@ -80,6 +82,8 @@ jobs:
           curl --fail --silent http://localhost:8000/health
           curl --fail --silent http://localhost:8000/ready
           curl --fail --silent --output /dev/null http://localhost:3000/
+      - name: Send one offer check through the Docker worker
+        run: python3 scripts/smoke_check.py
       - name: Logs on failure
         if: failure()
         run: docker compose logs
