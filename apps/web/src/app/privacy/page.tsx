@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AiPrivacy } from "@/components/AiPrivacy";
 
 export const metadata: Metadata = { title: "Privacy" };
 
@@ -36,11 +37,7 @@ export default function Privacy() {
           Your report has a long random address and is hidden from search engines. Anyone you
           share the address with can open it.
         </li>
-        <li>
-          The AI reading step currently runs on our own server with a built-in test component.
-          Your text is not sent to an outside AI company. We will update this page before that
-          changes.
-        </li>
+        <AiPrivacy />
       </ul>
 
       <h2 className="text-xl font-semibold">How long we keep it</h2>
