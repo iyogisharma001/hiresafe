@@ -13,10 +13,11 @@ from app.llm.schemas import Extraction
 from app.rules.config import UnrealPayLimits
 from app.rules.text import (
     Span,
-    is_conditional_or_warning,
-    is_negated,
+    is_warning,
+    negated_around,
     split_clauses,
     split_sentences,
+    words_between,
 )
 
 
@@ -39,6 +40,13 @@ def _rx(pattern: str) -> re.Pattern[str]:
     return re.compile(pattern, re.IGNORECASE)
 
 
+def _active_verbs(clause: Span, verb: re.Pattern[str]) -> list[re.Match[str]]:
+    """Verb matches in the clause that are not negated by the words right around them."""
+    return [
+        m for m in verb.finditer(clause.text) if not negated_around(clause.text, m.start(), m.end())
+    ]
+
+
 def _noun_verb_check(
     ctx: Context,
     noun: re.Pattern[str],
@@ -46,39 +54,38 @@ def _noun_verb_check(
     *,
     skip_clause: Callable[[str], bool] | None = None,
 ) -> list[Span]:
-    """Fire when a clause has the noun, its sentence has the verb, and neither clause is negated.
+    """Fire when a clause names the thing (noun) and the sentence asks for it (verb).
 
-    The negation and warning checks look only at the clause with the noun and the clause with
-    the verb, so "We never charge any fee, only a deposit of Rs 2,000" still fires on "deposit".
+    Negation counts only when it sits next to the verb ("never share", "mat bhejo"), so words
+    like "if", "free" or "salary" elsewhere in the clause do not cancel a request. Sentences
+    that warn about scams ("If anyone asks for your OTP, report it") never fire.
     """
     hits: list[Span] = []
     for sentence in ctx.sentences:
+        if is_warning(sentence.text):
+            continue
         clauses = split_clauses(sentence)
-        verb_clauses = [c for c in clauses if verb.search(c.text)]
         for clause in clauses:
             if not noun.search(clause.text):
                 continue
             if skip_clause and skip_clause(clause.text):
                 continue
-            candidates = [clause] if verb.search(clause.text) else verb_clauses
-            fired = False
-            for verb_clause in candidates:
-                both = {clause.text, verb_clause.text}
-                if any(is_negated(t) or is_conditional_or_warning(t) for t in both):
+            if verb.search(clause.text):
+                if _active_verbs(clause, verb):
+                    hits.append(clause)
                     continue
+                # The request here is negated ("Never share your OTP with strangers"), but a
+                # later clause may ask for the same thing by pronoun ("but send it to our HR").
+                for other in clauses:
+                    if (
+                        other.start > clause.start
+                        and _PRONOUN.search(other.text)
+                        and _active_verbs(other, verb)
+                    ):
+                        hits.append(other)
+                        break
+            elif any(_active_verbs(other, verb) for other in clauses if other is not clause):
                 hits.append(clause)
-                fired = True
-                break
-            if fired:
-                continue
-            # "Never share your OTP with strangers, but send it to our HR": a later clause asks
-            # for the same thing by pronoun, so the warning does not cancel the request.
-            for other in verb_clauses:
-                refers_back = other.start > clause.start and _PRONOUN.search(other.text)
-                blocked = is_negated(other.text) or is_conditional_or_warning(other.text)
-                if refers_back and not blocked:
-                    hits.append(other)
-                    break
     return hits
 
 
@@ -86,45 +93,91 @@ _PRONOUN = re.compile(r"(?i)\b(?:it|them|this|that|ise|use|unhe)\b|इसे|उ
 
 
 # --- PAY_BEFORE_JOIN -----------------------------------------------------------------------
+# Decide who pays whom. A payment by the candidate is either:
+#   A) a fee word next to an amount: "registration fee of Rs 1,500", "Rs 2,000 deposit", or
+#   B) a request for the candidate to pay next to an amount: "Pay Rs 200", "999 rupay bhejo".
+# Words about the employer paying (salary, earn, credited, reimbursed, free laptop) elsewhere in
+# the clause do not cancel A or B. "Registration" or "deposit" without money is not a payment.
 
-_FEE_NOUN = _rx(
-    r"\b(?:fees?|deposit|charges?|registration|processing|onboarding fee|joining kit|starter kit|"
-    r"training kit|kit|security amount|refundable amount)\b|शुल्क|फीस|जमा राशि|रजिस्ट्रेशन|किट"
+_FEE_WORD = _rx(
+    r"\b(?:fees?|charges?|deposit|security amount|refundable amount|registration amount|"
+    r"joining amount)\b|शुल्क|फीस|जमा राशि|चार्ज"
 )
-_PAY_VERB = _rx(
-    r"\b(?:pay|paying|payment|deposit|transfer|purchase|buy|bharna|bharo|bharein|jama|bhejo|bhejna|"
-    r"bhejein|is required|required to)\b|भुगतान|जमा|भेजें|भरें|खरीद"
+# Costs the employer usually reimburses; a charge for these is not a hiring fee.
+_EXPENSE = _rx(
+    r"\b(?:travel|relocation|accommodation|hotel|food|meal|commute|conveyance|internet|mobile|phone)"
+    r"\s+(?:\w+\s+)?$|यात्रा\s+$"
 )
-# The company pays the candidate, not the other way round.
-_COMPANY_PAYS = _rx(
-    r"\b(?:we|company|employer) (?:will |shall )?(?:pay|transfer|deposit|credit|reimburse|bear"
-    r"|cover)|"
-    r"\bpay you\b|reimburs|stipend|salary|\bctc\b|\bearn|bonus|vetan|वेतन|स्टाइपेंड|सैलरी"
+# English: an instruction to the candidate. Checked with _asks_candidate below.
+_PAY_VERB_EN = _rx(r"\b(?:pay|deposit|transfer|send|purchase|buy|remit)\b")
+_PAY_VERB_HI = _rx(
+    r"\b(?:pay|payment|bhugtan|transfer)\s+(?:karo|karein|karna|kijiye|kare|kar do|kar dijiye)\b"
+    r"|\b(?:bharo|bharein|bharna|bhar do|bhariye|bhejo|bhejein|bhej do|bhejna|bhejiye)\b"
+    r"|\bjama\s+(?:karo|karein|karna|kijiye|kare|kar do|karne)\b"
+    r"|(?:भुगतान|जमा|ट्रांसफर)\s+(?:करें|करना|कीजिए|करो|कर दें|करने)|भरें|भरना|भरिए|भेजें|भेजो|भेजिए"
 )
+_INSTRUCTION_BEFORE = _rx(
+    r"(?:^|\b(?:please|kindly|must|to|and|but|so|or|then|now|just|first|simply|also)\s+)$"
+    r"|\byou\s+(?:must|need to|have to|should|will have to|are required to)\s+$"
+)
+_MAX_WORDS_APART = 6
 
 
-def _has_amount_or_upi(text: str) -> bool:
-    return bool(find_amounts(text)) or "[upi]@" in text
+@dataclass(frozen=True)
+class _Money:
+    start: int
+    end: int
+
+
+def _money_spans(text: str) -> list[_Money]:
+    spans = [_Money(a.start, a.end) for a in find_amounts(text)]
+    spans += [_Money(m.start(), m.end()) for m in re.finditer(r"\[upi\]@\w+", text)]
+    return spans
+
+
+def _near(a_start: int, a_end: int, b: _Money, text: str) -> bool:
+    if a_end <= b.start:
+        return words_between(text, a_end, b.start) <= _MAX_WORDS_APART
+    return words_between(text, b.end, a_start) <= _MAX_WORDS_APART
+
+
+def _asks_candidate(text: str, m: re.Match[str]) -> bool:
+    """English pay verbs count only as an instruction: "Pay Rs 200", "please pay", "you must pay".
+
+    "We will pay you" and "pay you" are the employer paying, so they do not count.
+    """
+    if re.match(r"\s+(?:you|to you)\b", text[m.end() :], re.IGNORECASE):
+        return False
+    return bool(_INSTRUCTION_BEFORE.search(text[: m.start()]))
+
+
+def payment_mentions(text: str) -> list[tuple[int, int]]:
+    """Spans in one clause where the candidate is asked to pay money."""
+    money = _money_spans(text)
+    found: list[tuple[int, int]] = []
+    for fee in _FEE_WORD.finditer(text):
+        if _EXPENSE.search(text[: fee.start()]):
+            continue
+        for amount in money:
+            if _near(fee.start(), fee.end(), amount, text):
+                found.append((min(fee.start(), amount.start), max(fee.end(), amount.end)))
+    verbs = [m for m in _PAY_VERB_EN.finditer(text) if _asks_candidate(text, m)]
+    verbs += list(_PAY_VERB_HI.finditer(text))
+    for verb in verbs:
+        for amount in money:
+            if _near(verb.start(), verb.end(), amount, text):
+                found.append((min(verb.start(), amount.start), max(verb.end(), amount.end)))
+    return [(a, b) for a, b in found if not negated_around(text, a, b)]
 
 
 def pay_before_join(ctx: Context) -> list[Span]:
     hits: list[Span] = []
     for sentence in ctx.sentences:
-        clauses = split_clauses(sentence)
-        for clause in clauses:
-            t = clause.text
-            has_fee = bool(_FEE_NOUN.search(t))
-            has_pay = bool(_PAY_VERB.search(t))
-            has_money = _has_amount_or_upi(t)
-            # A fee with an amount or a pay verb, or a pay verb with an amount.
-            direct = (has_fee and (has_money or has_pay)) or (has_pay and has_money)
-            # The amount may also sit in a neighbouring clause of the same sentence.
-            nearby = has_fee and any(_has_amount_or_upi(c.text) for c in clauses)
-            if not (direct or nearby):
-                continue
-            if _COMPANY_PAYS.search(t) or is_negated(t) or is_conditional_or_warning(t):
-                continue
-            hits.append(clause)
+        if is_warning(sentence.text):
+            continue
+        for clause in split_clauses(sentence):
+            if payment_mentions(clause.text):
+                hits.append(clause)
     return hits
 
 
@@ -184,7 +237,21 @@ _NO_INTERVIEW = _rx(
 
 
 def no_interview(ctx: Context) -> list[Span]:
-    return [s for s in ctx.sentences if _NO_INTERVIEW.search(s.text)]
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        if is_warning(sentence.text):
+            continue
+        for clause in split_clauses(sentence):
+            for m in _NO_INTERVIEW.finditer(clause.text):
+                # "We never select anyone without an interview"; Hindi and Hinglish negate at
+                # the end: "bina interview ke selection nahi hota".
+                if negated_around(clause.text, m.start(), m.end(), hindi_after_words=8):
+                    continue
+                hits.append(sentence)
+                break
+            if hits and hits[-1] is sentence:
+                break
+    return hits
 
 
 # --- EARLY_ID_DOCS -------------------------------------------------------------------------
@@ -225,9 +292,14 @@ def unreal_pay(ctx: Context) -> list[Span]:
     low_effort = bool(_LOW_EFFORT.search(ctx.text))
     hits: list[Span] = []
     for sentence in ctx.sentences:
-        if _FEE_NOUN.search(sentence.text) and not _COMPANY_PAYS.search(sentence.text):
-            continue
+        fees = [
+            m
+            for c in split_clauses(sentence)
+            for m in _offset(payment_mentions(c.text), c, sentence)
+        ]
         for amount in find_amounts(sentence.text):
+            if any(a <= amount.start < b for a, b in fees):
+                continue  # this amount is a fee the candidate pays, not pay
             value = amount.value or 0
             too_high = (
                 (amount.period == "hour" and value >= limits.per_hour)
@@ -241,6 +313,11 @@ def unreal_pay(ctx: Context) -> list[Span]:
                 hits.append(sentence)
                 break
     return hits
+
+
+def _offset(spans: list[tuple[int, int]], clause: Span, sentence: Span) -> list[tuple[int, int]]:
+    shift = clause.start - sentence.start
+    return [(a + shift, b + shift) for a, b in spans]
 
 
 # --- PRESSURE ------------------------------------------------------------------------------

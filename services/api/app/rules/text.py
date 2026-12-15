@@ -19,15 +19,24 @@ _CLAUSE_BREAK = re.compile(
     re.IGNORECASE,
 )
 
-NEGATION = re.compile(
-    r"(?i)\b(?:never|not|no|don't|dont|do not|doesn't|does not|won't|without|nahi|nahin|nhi|mat|"
-    r"na|kabhi nahi|free of (?:cost|charge)|free)\b|n't\b|नहीं|मत|(?:^|\s)न(?:\s|$)|कभी नहीं"
-    r"|निःशुल्क|मुफ्त"
+# Negation is scoped to the words around one claim, never the whole clause, so in
+# "Pay Rs 999 if you want the job" or "Pay Rs 1,999 and get a free laptop" nothing is negated.
+# English negators come before the word they negate ("never share", "no fee").
+_NEG_BEFORE_EN = re.compile(
+    r"(?i)\b(?:never|not|no|don't|dont|do not|doesn't|does not|didn't|won't|will not|cannot|can't|"
+    r"without|zero|nobody|no one|none)\b|n't\b"
 )
-# Phrases containing a negation word that do not negate the request itself.
+# Hindi and Hinglish negators can sit just before or just after ("mat bhejo", "share mat karna",
+# "fees nahi", "साझा न करें", "मत भेजें").
+_NEG_HI = re.compile(r"(?i)\b(?:nahi|nahin|nhi|mat|na)\b|नहीं|मत|(?:^|\s)न(?:\s|$)|कभी नहीं")
+# Phrases containing a negation word that do not negate anything.
 _NOT_REAL_NEGATION = re.compile(r"(?i)\b(?:non[- ]refundable|not refundable|no refunds?)\b")
-CONDITIONAL_OR_WARNING = re.compile(
-    r"(?i)\b(?:if|agar|beware|report|fraud|scam|warning|caution|alert)\b|यदि|अगर|सावधान|सूचित"
+# Sentences that warn about scams rather than make a request: a third party asking, or "report it".
+_WARNING = re.compile(
+    r"(?i)\b(?:if|in case|agar)\s+(?:anyone|anybody|someone|somebody|any person|any one|koi|kisi)\b"
+    r"|\breport (?:it|this|that|them|such)\b|\breport (?:it )?to us\b|\bbeware\b"
+    r"|\b(?:humein|hamein|hume) (?:report|batayein|bataye|batao)\b|\breport (?:karein|karo|kare)\b"
+    r"|यदि कोई|अगर कोई|सावधान|हमें सूचित|शिकायत करें"
 )
 
 
@@ -75,9 +84,29 @@ def split_clauses(sentence: Span) -> list[Span]:
     return spans
 
 
-def is_negated(clause: str) -> bool:
-    return bool(NEGATION.search(_NOT_REAL_NEGATION.sub(" ", clause)))
+def _words(text: str) -> list[str]:
+    return _NOT_REAL_NEGATION.sub(" ", text).split()
 
 
-def is_conditional_or_warning(clause: str) -> bool:
-    return bool(CONDITIONAL_OR_WARNING.search(clause))
+def negated_around(text: str, start: int, end: int, *, hindi_after_words: int = 2) -> bool:
+    """True if the words just around text[start:end] negate it.
+
+    Looks at up to 4 words before for English negators, and up to 2 words before plus
+    `hindi_after_words` words after for Hindi and Hinglish negators.
+    """
+    before = _words(text[:start])
+    after = _words(text[end:])
+    if _NEG_BEFORE_EN.search(" ".join(before[-4:])):
+        return True
+    if _NEG_HI.search(" ".join(before[-2:])):
+        return True
+    return bool(_NEG_HI.search(" ".join(after[:hindi_after_words])))
+
+
+def is_warning(sentence: str) -> bool:
+    """True for sentences that warn about scams, like "If anyone asks you for money, report it"."""
+    return bool(_WARNING.search(sentence))
+
+
+def words_between(text: str, start: int, end: int) -> int:
+    return len(text[start:end].split())
