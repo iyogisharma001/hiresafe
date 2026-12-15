@@ -117,6 +117,11 @@ Show the risk level, a one-sentence summary, reasons with highlighted evidence, 
 
 When no rule fires, keep the level "Not enough information" and say: "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
 
+Many fake internships look clean at first and ask for money only after the student applies. So:
+- When no rule fires, also say: "Some fake internships ask for money only at the last step. Check again if they mention any payment."
+- On every report that isn't High, show this question with a copy button that works with a keyboard: "Before I continue, please confirm in writing: is there any fee, deposit or paid training at any stage?"
+- When PAY_BEFORE_JOIN fires, say "This internship asks you to pay" (with the amount when known). Never call the company a scam.
+
 For High risk, advise not to pay or share documents and to contact the company through its official site. If money has been lost, point to India's cybercrime helpline 1930 and https://cybercrime.gov.in.
 
 ## 6. Security and privacy
@@ -170,6 +175,7 @@ Build pasted text to full report: entities, masking, extraction, evidence verifi
 
 ### M2: Uploads and domain checks
 Add PDF text extraction, Tesseract OCR inside Docker for screenshots and scanned PDFs, domain age through RDAP, lookalike detection, safe fetching and retention jobs. Official-site lookup uses a search-provider interface with a fake adapter. Ask me before choosing a paid provider.
+**Continue this check:** the student can add later messages or payment-page screenshots to the same check. All evidence is rescored together, and the report shows a timeline of when money was first mentioned. A later clean message must never lower an earlier risk level.
 **Done when:** all file limits and SSRF tests pass, and network failures give "could not verify" instead of a false warning.
 
 ### M3: Launch readiness
@@ -181,6 +187,7 @@ Right-click selected text, choose "Check with HireSafe", and show the report in 
 - Request only `activeTab`, `contextMenus`, `sidePanel` and `scripting`, plus the HireSafe API host. Remove any permission the final code does not use.
 - Run only on a user click. No background page reading, inbox scanning, scraping or tracking.
 - Put no secrets or scoring logic in the extension.
+- On a user click, the extension can also check the current form or payment page (for example a "registration" page asking for a fee), never automatically.
 **Done when:** it works on a local test page, the packaged build loads in Chrome, and store listing text and permission reasons are drafted. I will test on LinkedIn, Internshala, Gmail and WhatsApp Web and publish it myself.
 
 ### M5: Investigation agent
@@ -200,6 +207,7 @@ Students submit masked scam messages with consent. Add an admin review queue wit
 - Nothing is public before human approval. Add abuse limits, an audit log, and a correction and removal process for companies.
 - Store phones and UPI IDs only as keyed HMACs for matching.
 - Say "similar to 4 reviewed reports", never "confirmed scam".
+- Reports record the stage when money was requested (first message, after the form, after the interview, after the offer letter), the amount and the reason. Reviewed reports can then warn students at the first message, before money is asked for.
 **Done when:** unapproved reports cannot appear in any public response, and match quality is measured.
 
 ## 10. Evaluation

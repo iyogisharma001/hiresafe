@@ -251,11 +251,15 @@ export interface components {
             analysis_mode: "ai_and_rules" | "test_reader_and_rules" | "rules_only";
             /** Checked */
             checked: string[];
+            /** Confirm Question */
+            confirm_question?: string | null;
             /** Could Not Verify */
             could_not_verify: components["schemas"]["NotVerified"][];
             /** Disclaimer */
             disclaimer: string;
             extracted: components["schemas"]["ExtractedDetails"];
+            /** Follow Up Note */
+            follow_up_note?: string | null;
             /**
              * Language
              * @enum {string}
@@ -276,6 +280,8 @@ export interface components {
             next_steps: string[];
             /** Partial */
             partial: boolean;
+            /** Payment Warning */
+            payment_warning?: string | null;
             /** Points */
             points: number;
             /** Reasons */

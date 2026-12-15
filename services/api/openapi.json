@@ -371,6 +371,17 @@
             "title": "Checked",
             "type": "array"
           },
+          "confirm_question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Question"
+          },
           "could_not_verify": {
             "items": {
               "$ref": "#/components/schemas/NotVerified"
@@ -384,6 +395,17 @@
           },
           "extracted": {
             "$ref": "#/components/schemas/ExtractedDetails"
+          },
+          "follow_up_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Note"
           },
           "language": {
             "enum": [
@@ -426,6 +448,17 @@
           "partial": {
             "title": "Partial",
             "type": "boolean"
+          },
+          "payment_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Warning"
           },
           "points": {
             "title": "Points",

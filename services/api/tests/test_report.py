@@ -124,3 +124,51 @@ def test_rules_only_when_llm_fails_marks_report_partial() -> None:
     assert report.analysis_mode == "rules_only"
     assert report.level == "high"
     assert report.could_not_verify[0].title == "AI reading of the offer"
+
+
+# --- Offers that ask for money only at the last step -----------------------------------------
+
+
+def test_no_signals_keeps_summary_and_adds_late_payment_note() -> None:
+    report = report_for(EXAMPLES["genuine"][0])
+    assert report.summary == NO_SIGNALS_SUMMARY
+    assert report.follow_up_note == (
+        "Some fake internships ask for money only at the last step. "
+        "Check again if they mention any payment."
+    )
+
+
+def test_late_payment_note_only_when_no_rule_fires() -> None:
+    assert report_for(EXAMPLES["startup_on_gmail"][0]).follow_up_note is None
+    assert report_for(EXAMPLES["obvious_scam"][0]).follow_up_note is None
+
+
+CONFIRM = (
+    "Before I continue, please confirm in writing: is there any fee, deposit or paid training "
+    "at any stage?"
+)
+
+
+@pytest.mark.parametrize("name", ["genuine", "startup_on_gmail", "never_charge_any_fee"])
+def test_confirm_question_on_every_report_that_is_not_high(name: str) -> None:
+    report = report_for(EXAMPLES[name][0])
+    assert report.level != "high"
+    assert report.confirm_question == CONFIRM
+
+
+@pytest.mark.parametrize("name", ["obvious_scam", "hinglish_scam"])
+def test_no_confirm_question_on_high_reports(name: str) -> None:
+    assert report_for(EXAMPLES[name][0]).confirm_question is None
+
+
+def test_payment_warning_describes_the_request_without_accusing() -> None:
+    report = report_for(EXAMPLES["obvious_scam"][0])
+    assert report.payment_warning == "This internship asks you to pay Rs 2,999."
+    assert "scam" not in (report.payment_warning or "").lower()
+    hinglish = report_for(EXAMPLES["hinglish_scam"][0])
+    assert hinglish.payment_warning == "This internship asks you to pay Rs 1,499."
+
+
+def test_payment_warning_only_when_pay_before_join_fires() -> None:
+    assert report_for(EXAMPLES["startup_on_gmail"][0]).payment_warning is None
+    assert report_for(EXAMPLES["never_charge_any_fee"][0]).payment_warning is None

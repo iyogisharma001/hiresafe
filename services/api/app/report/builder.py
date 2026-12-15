@@ -34,6 +34,15 @@ _HEADLINES = {
     "CHAT_ONLY": "runs hiring only on WhatsApp or Telegram",
 }
 
+LATE_PAYMENT_NOTE = (
+    "Some fake internships ask for money only at the last step. "
+    "Check again if they mention any payment."
+)
+CONFIRM_QUESTION = (
+    "Before I continue, please confirm in writing: is there any fee, deposit or paid training "
+    "at any stage?"
+)
+
 CHECKED = [
     "Requests for money: fees, deposits, kit, ID card or laptop charges",
     "Requests for an OTP, PIN, CVV or password",
@@ -96,6 +105,18 @@ def _summary(score: Score, hits: list[RuleHit], ruleset: Ruleset) -> str:
             "Check its official website before sharing documents."
         )
     return f"{LEVEL_LABELS[score.level]}: {text}."
+
+
+def _payment_warning(hits: list[RuleHit]) -> str | None:
+    for hit in hits:
+        if hit.rule_id != "PAY_BEFORE_JOIN":
+            continue
+        for span in hit.evidence:
+            amounts = find_amounts(span.text)
+            if amounts:
+                return f"This internship asks you to pay {amounts[0].text}."
+        return "This internship asks you to pay."
+    return None
 
 
 def _next_steps(level: RiskLevel) -> list[str]:
@@ -164,6 +185,9 @@ def build_report(
         level=score.level,
         level_label=LEVEL_LABELS[score.level],
         summary=_summary(score, hits, ruleset),
+        payment_warning=_payment_warning(hits),
+        follow_up_note=LATE_PAYMENT_NOTE if not hits else None,
+        confirm_question=CONFIRM_QUESTION if score.level != "high" else None,
         points=score.points,
         ruleset_version=ruleset.version,
         language=language,
