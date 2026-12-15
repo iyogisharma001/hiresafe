@@ -29,7 +29,11 @@ CASES: list[tuple[str, str, bool]] = [
     ("NO_INTERVIEW", "Hum bina interview ke kisi ko select nahi karte.", False),
     ("NO_INTERVIEW", "हम बिना इंटरव्यू के किसी का चयन नहीं करते।", False),
     # NO_INTERVIEW: a negation in another clause does not cancel it.
-    ("NO_INTERVIEW", "You are selected without an interview, so there is no need to prepare.", True),
+    (
+        "NO_INTERVIEW",
+        "You are selected without an interview, so there is no need to prepare.",
+        True,
+    ),
     ("NO_INTERVIEW", "Aapka selection bina interview ke ho gaya hai, koi tension nahi.", True),
     # EARLY_ID_DOCS: "if", "free" or "salary" elsewhere must not cancel the request.
     ("EARLY_ID_DOCS", "Send your Aadhaar and PAN if you want the offer letter.", True),
