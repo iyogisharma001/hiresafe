@@ -36,6 +36,7 @@ How to work:
 - Ask before adding a paid service, deploying, publishing or running a destructive command.
   Record small decisions in `docs/DECISIONS.md`.
 - Small, clear commits on a feature branch. Do not push unless asked. Never commit secrets; keep `.env.example` current.
+- Never add Co-Authored-By, Claude-Session or 'Generated with Claude Code' lines to commits or pull requests.
 - Prefer simple, readable code. After each milestone add a half-page to `docs/LEARN.md` with 3 interview Q&As.
 
 Core pipeline: input -> validate -> extract text -> find entities locally -> mask personal data -> LLM extracts claims
