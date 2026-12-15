@@ -20,6 +20,7 @@ class StubLLM:
     """Returns fixed JSON, to simulate exactly what a model claims."""
 
     name = "stub"
+    requires_guard = False
 
     def __init__(self, payload: dict[str, Any]) -> None:
         self.payload = payload

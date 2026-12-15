@@ -13,6 +13,7 @@ import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
@@ -147,6 +148,20 @@ class CallTimeout(Exception):
     pass
 
 
+class GuardRequiredError(RuntimeError):
+    """A paid LLM client was used without the spending guard."""
+
+
+# True only inside call_with_timeout, which runs after the cap reservation.
+_GUARDED: ContextVar[bool] = ContextVar("llm_guarded", default=False)
+
+
+def require_guard() -> None:
+    """Paid adapters call this first, so they cannot run outside the guard (e.g. in evals)."""
+    if not _GUARDED.get():
+        raise GuardRequiredError("This LLM client only runs inside the spending guard.")
+
+
 @dataclass
 class Guard:
     ledger: SpendLedger
@@ -159,7 +174,9 @@ class Guard:
 def call_with_timeout(client: LLMClient, system: str, user: str, timeout_s: float) -> LLMResult:
     """Run one call in a worker thread and stop waiting after `timeout_s` seconds."""
     pool = ThreadPoolExecutor(max_workers=1)
-    future = pool.submit(client.complete, system, user)
+    context = copy_context()
+    context.run(_GUARDED.set, True)
+    future = pool.submit(context.run, client.complete, system, user)
     try:
         return future.result(timeout=max(timeout_s, 0.001))
     except FutureTimeout as exc:

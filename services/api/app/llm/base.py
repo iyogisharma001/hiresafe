@@ -15,6 +15,8 @@ class LLMResult:
 
 class LLMClient(Protocol):
     name: str
+    # True for every paid provider: it must only run inside the spending guard.
+    requires_guard: bool
 
     def complete(self, system: str, user: str) -> LLMResult:
         """Send one prompt and return the raw text of the reply."""
