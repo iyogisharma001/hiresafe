@@ -86,32 +86,36 @@ Return a validated Pydantic object: company, role, sender domain, links, salary,
 ### Rules
 Each rule has a stable ID, severity, points, plain-language reason, evidence requirement and tests. Keep points in one versioned config file and store the ruleset version with every report.
 
-| Rule | Signal | Severity |
-|---|---|---|
-| PAY_BEFORE_JOIN | Candidate must pay a fee or deposit for registration, training, a laptop or documents | Critical |
-| ASKS_SECRET | Asks for an OTP, PIN, CVV or password | Critical |
-| LOOKALIKE_DOMAIN | Domain closely imitates the verified official domain | High |
-| DOMAIN_MISMATCH | Sender domain does not match the claimed company | Medium |
-| NEW_DOMAIN | Domain was registered very recently | Medium |
-| FREE_EMAIL | Claims to be a company but uses a free email provider | Medium |
-| NO_INTERVIEW | Selected without an application or interview | Medium |
-| EARLY_ID_DOCS | Asks for bank or identity documents before a verified offer | Medium |
-| UNREAL_PAY | Pay is far out of line with the described work | Low |
-| PRESSURE | Very short deadline or threat of losing the offer | Low |
-| CHAT_ONLY | Whole process runs only on WhatsApp or Telegram | Low |
+| Rule | Signal | Severity | Points | Milestone |
+|---|---|---|---|---|
+| PAY_BEFORE_JOIN | Candidate must pay a fee or deposit for registration, training, a laptop or documents | Critical | 100 | M1 |
+| ASKS_SECRET | Asks for an OTP, PIN, CVV or password | Critical | 100 | M1 |
+| LOOKALIKE_DOMAIN | Domain closely imitates the verified official domain | High | 40 | M2 |
+| DOMAIN_MISMATCH | Sender domain does not match the claimed company | Medium | 20 | M2 |
+| NEW_DOMAIN | Domain was registered very recently | Medium | 20 | M2 |
+| FREE_EMAIL | Claims to be a company but uses a free email provider | Medium | 20 | M1 |
+| NO_INTERVIEW | Selected without an application or interview | Medium | 20 | M1 |
+| EARLY_ID_DOCS | Asks for bank or identity documents before a verified offer | Medium | 20 | M1 |
+| UNREAL_PAY | Pay is far out of line with the described work | Low | 8 | M1 |
+| PRESSURE | Very short deadline or threat of losing the offer | Low | 8 | M1 |
+| CHAT_ONLY | Whole process runs only on WhatsApp or Telegram | Low | 8 | M1 |
 
-Handle negation and context. "We never charge any fee" and "stipend of Rs 10,000" must not trigger PAY_BEFORE_JOIN. Small genuine companies do use free email and WhatsApp, so a single Low or Medium signal must never produce High.
+Until its milestone, a rule is reported as "could not verify" and adds 0 points.
+
+Handle negation and context. "We never charge any fee" and "stipend of Rs 10,000" must not trigger PAY_BEFORE_JOIN. A negation cancels only the claim it refers to: "We never charge any fee, only a refundable security deposit of Rs 2,000" must trigger it, and so must training kit, ID card and laptop charges. "If anyone asks you for money, report it to us" must not. "Never share your OTP", "You will receive an OTP to log in" and "Send your address with PIN code" must not trigger ASKS_SECRET. Small genuine companies do use free email and WhatsApp, so a single Low or Medium signal must never produce High.
 
 ### Risk levels
-- **High:** any Critical rule, or enough combined points including at least one High or two Medium signals
-- **Medium:** meaningful signals below the High threshold
-- **Low:** no meaningful signals **and** at least one positive verification, such as a sender domain matching the official site
-- **Not enough information:** everything else
+- **High:** any Critical rule, **or** total points >= 60 with at least one High rule or at least two Medium rules
+- **Medium:** total points >= 20 and not High. Two Low rules alone (16) do not reach Medium. FREE_EMAIL + EARLY_ID_DOCS (40) is Medium, not High.
+- **Low:** total points < 20 **and** at least one positive verification, such as a sender domain matching the official site. No positive verification exists before M2, so no offer gets Low in M1.
+- **Not enough information:** total points < 20 and no positive verification
 
 Absence of proof is not proof of a scam. A failed or timed-out check is "could not verify" and adds no points.
 
 ### Report
 Show the risk level, a one-sentence summary, reasons with highlighted evidence, what was checked, what could not be verified, and next steps. Describe signals, not guilt: write "High risk: asks for Rs 1,999 before joining", never "This company is a scam". State that the result is guidance and can be wrong.
+
+When no rule fires, keep the level "Not enough information" and say: "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
 
 For High risk, advise not to pay or share documents and to contact the company through its official site. If money has been lost, point to India's cybercrime helpline 1930 and https://cybercrime.gov.in.
 
@@ -125,7 +129,7 @@ For High risk, advise not to pay or share documents and to contact the company t
 - Never log offer text, uploads, tokens or personal data.
 - Add rate limits, input length limits, strict CORS, secure headers and a daily LLM spending cap.
 - Escape all displayed content. Never render offer text as HTML.
-- Write a plain-language privacy page that matches what the code really does.
+- Write a plain-language privacy page that matches what the code really does. Describe only what works today: do not promise automatic deletion until the cleanup job exists (M2).
 
 ## 7. API
 
@@ -206,6 +210,8 @@ Students submit masked scam messages with consent. Add an admin review queue wit
 - Split tuning and held-out data, and keep near-duplicates in the same split.
 - Report recall, precision, false-positive rate, confusion matrix, "not enough information" rate, median time and cost per check. Treat High and Medium as flagged, and show High alone separately.
 - Report synthetic and real results separately. Never present synthetic results as real-world accuracy.
+- Label results from the fake LLM as "rules only, synthetic data". They do not measure real AI accuracy.
+- Never tune rules on held-out examples. Report every held-out mistake as it is.
 
 ## 11. Final README
 

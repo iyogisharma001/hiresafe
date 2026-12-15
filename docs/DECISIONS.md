@@ -32,3 +32,32 @@ Small decisions made while building, with the reason. Newest last.
 14. **`httpx2`** for FastAPI's test client, because Starlette deprecated `httpx` for it.
 15. Tests use a separate `hiresafe_test` database, recreated and migrated on every run, so the migrations are
     tested every time.
+
+## M1 (2026-12-15)
+
+16. **Scoring (approved):** Critical 100, High 40, Medium 20, Low 8 points. High = any Critical, or >= 60 points
+    with at least one High or two Medium rules. Medium = >= 20 and not High. Below 20 = Low only with a positive
+    verification, else "Not enough information". Points and thresholds live in `services/api/app/rules/ruleset.toml`.
+17. **M1 rules:** PAY_BEFORE_JOIN, ASKS_SECRET, FREE_EMAIL, NO_INTERVIEW, EARLY_ID_DOCS, UNREAL_PAY, PRESSURE,
+    CHAT_ONLY. LOOKALIKE_DOMAIN, DOMAIN_MISMATCH and NEW_DOMAIN wait for M2 and are reported as "could not verify"
+    with 0 points.
+18. **No offer gets Low in M1.** The only positive verification (sender domain matches the official site) needs the
+    M2 site lookup. A genuine offer with a free email address (for example a small startup on Gmail) is Medium.
+19. **Masking happens in the API request.** The raw text is never stored or put on the job queue; only the masked
+    text is saved. This is stricter than the 24-hour raw-text limit.
+20. **Negation is scoped to a clause.** Text is split into clauses at punctuation and words such as "but", "only",
+    "except", "lekin", "sirf". A negation ("never", "no", "nahi") cancels only the clause it is in.
+21. **Rules read the masked text directly.** The LLM output is used for the "what the offer says" section of the report
+    and for the company claim that FREE_EMAIL needs. LLM quotes can add evidence for PAY_BEFORE_JOIN only if the rule's
+    own check accepts the quote. The LLM can never set the level.
+22. **Fake LLM by default** (`LLM_PROVIDER=fake`). The real provider is chosen after the full flow works.
+    Evaluation results from the fake LLM are labelled "rules only, synthetic data".
+23. **Held-out evals are not used for tuning.** All synthetic examples, both splits, were written before the rules.
+    Rules were tuned only against unit tests and the tuning split. Held-out mistakes are reported unchanged.
+24. **Report expiry is recorded but not enforced yet.** Each check stores `expires_at` (30 days), but the cleanup
+    job arrives in M2. Until then the privacy page says reports stay until the user deletes them.
+25. **Deletion token lives in the browser's local storage**, keyed by check ID, so the person who ran the check can
+    delete it from the report page. The server stores only its SHA-256 hash.
+26. **Job queue behind a small interface.** The API calls `JobQueue.enqueue(check_id)`. Production uses Procrastinate;
+    tests swap in a recording queue and run the analysis function directly. The real worker path is covered by the
+    CI smoke check against Docker.
