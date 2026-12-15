@@ -55,3 +55,46 @@ test("the fake reader is never described as AI", () => {
   render(<ReportDetails report={makeReport()} />);
   expect(screen.getByText(/built-in test reader \(no AI yet\)/)).toBeDefined();
 });
+
+const CONFIRM =
+  "Before I continue, please confirm in writing: is there any fee, deposit or paid training at any stage?";
+
+test("payment warning is shown when the internship asks for money", () => {
+  render(
+    <ReportDetails report={makeReport({ payment_warning: "This internship asks you to pay Rs 2,999." })} />,
+  );
+  expect(screen.getByText("This internship asks you to pay Rs 2,999.")).toBeDefined();
+});
+
+test("no warning signs shows the late-payment note and the question to copy", () => {
+  const note =
+    "Some fake internships ask for money only at the last step. Check again if they mention any payment.";
+  render(
+    <ReportDetails
+      report={makeReport({
+        level: "not_enough_information",
+        level_label: "Not enough information",
+        reasons: [],
+        follow_up_note: note,
+        confirm_question: CONFIRM,
+      })}
+    />,
+  );
+  expect(screen.getByText(note)).toBeDefined();
+  expect(screen.getByText(CONFIRM)).toBeDefined();
+  expect(screen.getByRole("button", { name: "Copy question" })).toBeDefined();
+});
+
+test("medium reports show the question to copy", () => {
+  render(
+    <ReportDetails
+      report={makeReport({ level: "medium", level_label: "Medium risk", confirm_question: CONFIRM })}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Copy question" })).toBeDefined();
+});
+
+test("high reports do not show the question to copy", () => {
+  render(<ReportDetails report={makeReport({ confirm_question: null })} />);
+  expect(screen.queryByRole("button", { name: "Copy question" })).toBeNull();
+});

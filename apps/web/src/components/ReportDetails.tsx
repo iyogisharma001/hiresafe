@@ -1,5 +1,6 @@
 import type { Report } from "@/lib/api/client";
 import { highlight } from "@/lib/highlight";
+import { CopyQuestion } from "./CopyQuestion";
 import { RiskBadge } from "./RiskBadge";
 
 const MODE_LABELS: Record<Report["analysis_mode"], string> = {
@@ -26,7 +27,13 @@ export function ReportDetails({ report }: { report: Report }) {
           Result
         </h2>
         <RiskBadge level={report.level} label={report.level_label} />
+        {report.payment_warning && (
+          <p className="rounded border-2 border-red-700 bg-red-50 p-3 text-lg font-semibold text-red-900">
+            {report.payment_warning}
+          </p>
+        )}
         <p className="text-lg">{report.summary}</p>
+        {report.follow_up_note && <p>{report.follow_up_note}</p>}
         {report.partial && (
           <p className="rounded border border-slate-400 bg-slate-100 p-3 text-sm">
             Partial result: the AI step didn&apos;t work for this check, so this report uses
@@ -34,6 +41,8 @@ export function ReportDetails({ report }: { report: Report }) {
           </p>
         )}
       </section>
+
+      {report.confirm_question && <CopyQuestion question={report.confirm_question} />}
 
       {report.reasons.length > 0 && (
         <section aria-labelledby="reasons-heading">

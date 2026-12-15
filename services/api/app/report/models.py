@@ -47,6 +47,12 @@ class Report(BaseModel):
     level: RiskLevel
     level_label: str
     summary: str
+    # "This internship asks you to pay ..." when PAY_BEFORE_JOIN fires; describes, never accuses.
+    payment_warning: str | None = None
+    # Shown when no rule fired: some scams ask for money only at the last step.
+    follow_up_note: str | None = None
+    # On every report that isn't High: a question the student can copy and send to the recruiter.
+    confirm_question: str | None = None
     points: int
     ruleset_version: str
     language: Language
