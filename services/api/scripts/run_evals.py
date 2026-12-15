@@ -47,6 +47,7 @@ class NoLLM:
     """The LLM step returns no claims, so only the pattern rules run."""
 
     name = "none"
+    requires_guard = False
 
     def complete(self, system: str, user: str) -> LLMResult:
         return LLMResult(text="{}")

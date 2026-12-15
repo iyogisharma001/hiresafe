@@ -147,3 +147,24 @@ Small decisions made while building, with the reason. Newest last.
     any evaluation. The same person still wrote the held-out examples and the fake, so "rules + fake LLM" held-out
     numbers on the payment set are weak evidence even after this correction. No pattern rule changed in M1.5, so
     the rules-only numbers are not affected.
+
+## M1.5 adapter (2026-12-15)
+
+47. **Overspending is recorded, not hidden.** `settle()` records the real cost even when it is higher than the
+    reservation, logs a warning with amounts only, and the cap check then refuses every further call that day.
+48. **Paid clients cannot skip the guard.** Every client declares `requires_guard`; only explicit fakes set it to
+    false. `extract_claims` refuses a paid client without a guard, and the adapter itself calls `require_guard()`,
+    which only passes inside the guarded call, so scripts such as `run_evals.py` cannot bypass the cap.
+49. **Anthropic Haiku 5.5 adapter, off by default.** It needs both `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`.
+    SDK retries are off (`max_retries=0`) so every attempt passes the cap; the SDK timeout equals our per-call
+    timeout. Thinking is disabled and effort is low (extraction is simple). Structured outputs send a JSON schema
+    with unsupported constraints removed; our Pydantic model re-validates everything.
+50. **Reservation = safe maximum.** Input tokens are bounded by one token per UTF-8 byte of the system prompt,
+    offer prompt and schema, plus 1,024 tokens of overhead (Devanagari is 3 bytes per character), plus the full
+    output limit (2,000 tokens). For the longest allowed offer this is under $0.01; a typical offer reserves about
+    $0.002. Prices live in `app/llm/prices.py` with the date they were checked.
+51. **Failure costs.** Timeouts keep the full reservation (real cost unknown). A 429 settles at $0 (rejected before
+    the model runs). A refusal stops without retry; cut-off output (`max_tokens`) counts as invalid and is retried
+    once. Adapter errors carry fixed messages and drop the SDK's exception chain, so no request data can reach logs.
+52. **Not verified against the live API.** All adapter tests use mocked HTTP responses. The first real call must
+    confirm the request is accepted (in particular the JSON schema) before any evaluation on real offers.

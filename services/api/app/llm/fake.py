@@ -156,6 +156,7 @@ class FakeLLM:
     """Deterministic stand-in for a real model. Modes simulate bad model behaviour in tests."""
 
     name = "fake"
+    requires_guard = False
 
     def __init__(
         self,

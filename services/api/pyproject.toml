@@ -12,6 +12,7 @@ dependencies = [
     "alembic",
     "psycopg[binary,pool]",
     "procrastinate",
+    "anthropic",
 ]
 
 [project.optional-dependencies]

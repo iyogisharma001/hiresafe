@@ -89,12 +89,34 @@ def test_settling_below_the_reservation_frees_room(engine: Engine, day: date) ->
     assert led.reserve(0.10) is not None
 
 
-def test_settle_never_records_more_than_was_reserved(engine: Engine, day: date) -> None:
+def test_settle_records_the_real_cost_even_above_the_reservation(
+    engine: Engine, day: date, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Overspending must be visible: record the real cost and warn (no offer text in the log)."""
     led = ledger(engine, 0.25, day)
     res = led.reserve(0.05)
     assert res is not None
-    led.settle(res, 9.99)
-    assert led.spend(day).spent_usd == pytest.approx(0.05)
+    with caplog.at_level("WARNING", logger="app.llm.guard"):
+        led.settle(res, 0.30)
+    spend = led.spend(day)
+    assert spend.spent_usd == pytest.approx(0.30)
+    assert spend.reserved_usd == 0
+    [record] = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert "more than reserved" in record.getMessage()
+
+
+def test_calls_are_blocked_for_the_rest_of_the_day_once_the_cap_is_passed(
+    engine: Engine, day: date
+) -> None:
+    led = ledger(engine, 0.25, day)
+    res = led.reserve(0.05)
+    assert res is not None
+    led.settle(res, 0.30)
+    assert led.reserve(0.0) is None
+    assert led.reserve(0.000001) is None
+    assert led.is_blocked() is True
+    other_day = ledger(engine, 0.25, day + timedelta(days=1000))
+    assert other_day.reserve(0.01) is not None
 
 
 def test_rounding_up_to_micro_dollars() -> None:
