@@ -42,7 +42,7 @@ def predict(rows: list[dict[str, Any]]) -> list[Prediction]:
                 expected_rules=row["expected_rules"],
                 fired_rules=[r.rule_id for r in result.report.reasons],
                 seconds=result.seconds,
-                cost_inr=result.cost_inr,
+                cost_usd=result.cost_usd,
                 summary=result.report.summary,
             )
         )
@@ -63,7 +63,7 @@ def _table(m: Metrics) -> list[str]:
         f"- Not enough information rate: {_pct(m.not_enough_info_rate)}",
         f"- Exact rule match with expected_rules: {_pct(m.exact_rule_match_rate)}",
         f"- Median time per check: {m.median_seconds * 1000:.1f} ms",
-        f"- Cost per check: Rs {m.cost_per_check_inr:.2f}",
+        f"- Cost per check: ${m.cost_per_check_usd:.4f}",
         "",
         "| Label \\ Level | " + " | ".join(LEVELS) + " |",
         "|---|" + "---|" * len(LEVELS),

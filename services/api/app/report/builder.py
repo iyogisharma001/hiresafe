@@ -44,6 +44,16 @@ CONFIRM_QUESTION = (
     "at any stage?"
 )
 
+PARTIAL_REASONS = {
+    "ai_invalid_output": (
+        "The AI step did not return usable results, so this report uses rules only."
+    ),
+    "ai_daily_limit": "Today's limit for AI checks was reached, so this report uses rules only.",
+    "ai_timeout": "The AI step took too long, so this report uses rules only.",
+    "ai_paused": "The AI step is paused after repeated errors, so this report uses rules only.",
+    "ai_error": "The AI step failed, so this report uses rules only.",
+}
+
 CHECKED = [
     "Requests for money: fees, deposits, kit, ID card or laptop charges",
     "Requests for an OTP, PIN, CVV or password",
@@ -156,6 +166,7 @@ def build_report(
     extraction: Extraction | None,
     partial: bool,
     reader: str = "ai",
+    partial_reason: str | None = None,
 ) -> Report:
     reasons = [
         Reason(
@@ -182,7 +193,9 @@ def build_report(
             NotVerified(
                 rule_id=None,
                 title="AI reading of the offer",
-                reason="The AI step did not return usable results, so this report uses rules only.",
+                reason=PARTIAL_REASONS.get(
+                    partial_reason or "", PARTIAL_REASONS["ai_invalid_output"]
+                ),
             ),
         )
     return Report(
@@ -196,6 +209,7 @@ def build_report(
         ruleset_version=ruleset.version,
         language=language,
         partial=partial,
+        partial_reason=partial_reason if partial else None,
         analysis_mode=(
             "rules_only"
             if partial

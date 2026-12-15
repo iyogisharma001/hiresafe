@@ -100,7 +100,7 @@ class Prediction:
     expected_rules: list[str]
     fired_rules: list[str]
     seconds: float
-    cost_inr: float
+    cost_usd: float
     summary: str = ""
 
 
@@ -117,7 +117,7 @@ class Metrics:
     not_enough_info_rate: float
     exact_rule_match_rate: float
     median_seconds: float
-    cost_per_check_inr: float
+    cost_per_check_usd: float
     confusion: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
@@ -162,7 +162,7 @@ def compute_metrics(preds: Iterable[Prediction]) -> Metrics:
             else 0.0
         ),
         median_seconds=statistics.median([p.seconds for p in preds]) if preds else 0.0,
-        cost_per_check_inr=(sum(p.cost_inr for p in preds) / len(preds)) if preds else 0.0,
+        cost_per_check_usd=(sum(p.cost_usd for p in preds) / len(preds)) if preds else 0.0,
         confusion=confusion,
     )
 
