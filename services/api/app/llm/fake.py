@@ -7,13 +7,16 @@ measure the rules, not real AI accuracy.
 
 import json
 import re
+import time
 from typing import Any, Literal
 
 from app.extraction.entities import EMAIL_RE, URL_RE, find_amounts
 from app.llm.base import LLMResult
 from app.llm.prompts import offer_from_prompt
 
-FakeMode = Literal["normal", "invalid_json", "extra_field", "wrong_quote", "fail_once"]
+FakeMode = Literal[
+    "normal", "invalid_json", "extra_field", "wrong_quote", "fail_once", "slow", "error"
+]
 
 _SENTENCE_RE = re.compile(r"[^.!?\n।]+[.!?।]?")
 _COMPANY_RE = re.compile(
@@ -153,18 +156,38 @@ class FakeLLM:
 
     name = "fake"
 
-    def __init__(self, mode: FakeMode = "normal") -> None:
+    def __init__(
+        self,
+        mode: FakeMode = "normal",
+        *,
+        max_cost: float = 0.0,
+        actual_cost: float | None = None,
+        delay_s: float = 0.0,
+    ) -> None:
         self.mode = mode
         self.calls = 0
+        # The fake is free by default. Tests give it prices to exercise the spending cap.
+        self.max_cost = max_cost
+        self.actual_cost = max_cost if actual_cost is None else actual_cost
+        self.delay_s = delay_s
+
+    def max_cost_usd(self, system: str, user: str) -> float:
+        return self.max_cost
 
     def complete(self, system: str, user: str) -> LLMResult:
         self.calls += 1
+        if self.mode == "slow" or self.delay_s:
+            time.sleep(self.delay_s or 5.0)
+        if self.mode == "error":
+            raise RuntimeError("simulated provider error")
         offer = offer_from_prompt(user)
         data = fake_extract(offer)
         if self.mode == "invalid_json" or (self.mode == "fail_once" and self.calls == 1):
-            return LLMResult(text="Sure! Here is what I found: the offer looks fine.")
+            return LLMResult(
+                text="Sure! Here is what I found: the offer looks fine.", cost_usd=self.actual_cost
+            )
         if self.mode == "extra_field":
             data["risk_level"] = "low"
         if self.mode == "wrong_quote":
             data["company"] = _claim("Totally Real Corp", "This quote is not in the offer.")
-        return LLMResult(text=json.dumps(data, ensure_ascii=False))
+        return LLMResult(text=json.dumps(data, ensure_ascii=False), cost_usd=self.actual_cost)

@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     # "fake" needs no key. A real provider is added later.
     llm_provider: str = "fake"
+    # Daily LLM spending cap in US dollars, and timeouts in seconds (decision 41).
+    llm_daily_cap_usd: float = 0.25
+    llm_call_timeout_s: float = 10.0
+    llm_total_timeout_s: float = 20.0
+    llm_breaker_failures: int = 5
+    llm_breaker_pause_s: float = 600.0
     # Reports record an expiry date; the cleanup job that enforces it arrives in M2.
     report_retention_days: int = 30
     max_offer_chars: int = 20_000

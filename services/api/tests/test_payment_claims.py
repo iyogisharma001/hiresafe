@@ -27,6 +27,9 @@ class StubLLM:
     def complete(self, system: str, user: str) -> LLMResult:
         return LLMResult(text=json.dumps(self.payload, ensure_ascii=False))
 
+    def max_cost_usd(self, system: str, user: str) -> float:
+        return 0.0
+
 
 def claim(quote: str, **overrides: Any) -> dict[str, Any]:
     base: dict[str, Any] = {

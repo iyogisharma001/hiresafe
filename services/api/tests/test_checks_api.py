@@ -100,6 +100,9 @@ def test_unexpected_analysis_error_marks_check_failed(
         def complete(self, system: str, user: str) -> object:
             raise RuntimeError("provider down")
 
+        def max_cost_usd(self, system: str, user: str) -> float:
+            return 0.0
+
     check_id = uuid.UUID(create(client)["id"])
     assert process_check(check_id, session_factory, BrokenLLM()) == "failed"  # type: ignore[arg-type]
     body = client.get(f"/v1/checks/{check_id}").json()
