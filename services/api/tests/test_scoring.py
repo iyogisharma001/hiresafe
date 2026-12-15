@@ -21,6 +21,7 @@ def test_ruleset_points_match_the_spec() -> None:
         "UNREAL_PAY": 8,
         "PRESSURE": 8,
         "CHAT_ONLY": 8,
+        "POSSIBLE_PAYMENT": 20,
     }
     assert load_ruleset().high_points == 60
     assert load_ruleset().medium_points == 20

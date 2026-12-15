@@ -39,6 +39,61 @@ _DEADLINE_WORDS = re.compile(
 _INTERVIEW_WORDS = re.compile(r"(?i)interview|इंटरव्यू|साक्षात्कार")
 
 
+# Payment reading for the fake. A stand-in only: it shows the claim path works, not how good a
+# real model would be (see docs/DECISIONS.md, decision 45).
+_CANDIDATE_PAYS = re.compile(
+    r"(?i)\b(?:pay|cover|arrange|contribution|contribute|invest(?:ment)?|clear|top up|fees?|"
+    r"charges?|deposit|security|kharcha|kharch|uthana|le lo|lagte|lagenge|lagega|dena|bharo|jama)\b"
+    r"|शुल्क|फीस|खर्च|योगदान|अंशदान|भुगतान करें|जमा करें|उठाना"
+)
+_EMPLOYER_PAYS = re.compile(
+    r"(?i)\b(?:stipend|salary|ctc|allowance|credited|reimburse|we will pay|we pay|company pays|"
+    r"provided by the company|insurance|milega|milegi|degi|dega|denge|earn|kamao|paid in advance)\b"
+    r"|स्टाइपेंड|वेतन|देगी|वापस करेगी|भेजा जाएगा|मिलेगा|कमाएं"
+)
+_FAKE_NEGATION = re.compile(r"(?i)\b(?:no|never|not|nahi|nahin)\b|नहीं|निःशुल्क|मुफ्त")
+_BEFORE = re.compile(
+    r"(?i)\b(?:before|reserve|confirm|activate|unlock|offer letter|seat|pehle|proceed)\b|पहले|पक्की"
+)
+_AFTER = re.compile(r"(?i)\b(?:after joining|joining ke baad|first stipend)\b|के बाद")
+
+
+def _nearest(pattern: re.Pattern[str], text: str, start: int, end: int) -> tuple[int, str] | None:
+    best: tuple[int, str] | None = None
+    for m in pattern.finditer(text):
+        distance = start - m.end() if m.end() <= start else max(0, m.start() - end)
+        if best is None or distance < best[0]:
+            best = (distance, m.group(0))
+    return best
+
+
+def fake_payments(text: str) -> list[dict[str, Any]]:
+    claims: list[dict[str, Any]] = []
+    for sentence in _sentences(text):
+        for amount in find_amounts(sentence):
+            cand = _nearest(_CANDIDATE_PAYS, sentence, amount.start, amount.end)
+            emp = _nearest(_EMPLOYER_PAYS, sentence, amount.start, amount.end)
+            if cand is None and emp is None:
+                continue
+            candidate_pays = cand is not None and (emp is None or cand[0] <= emp[0])
+            claims.append(
+                {
+                    "payer": "candidate" if candidate_pays else "employer",
+                    "receiver": "employer" if candidate_pays else "candidate",
+                    "amount_inr": amount.value,
+                    "reason": (cand or emp or (0, "payment"))[1][:100],
+                    "stage": "after_joining"
+                    if _AFTER.search(sentence)
+                    else "before_joining"
+                    if _BEFORE.search(sentence)
+                    else "unclear",
+                    "negated": bool(_FAKE_NEGATION.search(sentence)) and candidate_pays,
+                    "quote": sentence[:600],
+                }
+            )
+    return claims[:20]
+
+
 def _sentences(text: str) -> list[str]:
     return [s.strip() for s in _SENTENCE_RE.findall(text) if s.strip()]
 
@@ -89,6 +144,7 @@ def fake_extract(text: str) -> dict[str, Any]:
             out["interview_process"] = _claim(sentence, sentence)
     for key in ("fees_requested", "documents_requested", "deadlines"):
         out[key] = out[key][:20]
+    out["payments"] = fake_payments(text)
     return out
 
 

@@ -64,7 +64,7 @@ def test_full_flow_queued_then_complete_report(
     assert {"PAY_BEFORE_JOIN", "NO_INTERVIEW", "FREE_EMAIL", "PRESSURE"} <= {
         r["rule_id"] for r in report["reasons"]
     }
-    assert report["ruleset_version"] == "2026.12-m1"
+    assert report["ruleset_version"] == "2026.12-m1.5"
     assert "9876543210" not in str(done)
 
 

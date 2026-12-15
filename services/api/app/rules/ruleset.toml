@@ -1,6 +1,6 @@
 # HireSafe ruleset. Change points or thresholds only here, and bump the version when you do.
 # The version is stored with every report.
-version = "2026.12-m1"
+version = "2026.12-m1.5"
 
 [thresholds]
 # High: any Critical rule, or total >= high_points with >= 1 High rule or >= 2 Medium rules.
@@ -84,6 +84,13 @@ points = 8
 active = true
 title = "Hiring happens only on WhatsApp or Telegram"
 explanation = "Some small companies use chat apps, but a process that runs only on chat is harder to verify."
+
+[rules.POSSIBLE_PAYMENT]
+severity = "medium"
+points = 20
+active = true
+title = "This may ask you to pay. Check this line."
+explanation = "The AI reading found a line that may ask you to pay money, but the fixed rules did not confirm it. Read the highlighted line and ask the recruiter in writing before paying anything."
 
 [unreal_pay]
 # Pay at or above these amounts (in rupees) counts as unusually high.

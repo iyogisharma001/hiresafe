@@ -232,6 +232,20 @@ def payment_mentions(text: str) -> list[tuple[int, int]]:
     return [(a, b) for a, b in found if not negated_around(text, a, b)]
 
 
+def has_payment_request(text: str) -> bool:
+    """A clear fee or a request for the candidate to pay, even without an amount.
+
+    Used to verify LLM payment claims that name no amount.
+    """
+    if _employer_pays(text):
+        return False
+    if any(_is_fee_word(text, m) for m in _FEE_WORD.finditer(text)):
+        return True
+    if any(_asks_candidate(text, m) for m in _PAY_VERB_EN.finditer(text)):
+        return True
+    return bool(_PAY_VERB_HI.search(text) or _PAYMENT_OF.search(text))
+
+
 def pay_before_join(ctx: Context) -> list[Span]:
     hits: list[Span] = []
     for sentence in ctx.sentences:

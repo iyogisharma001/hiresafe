@@ -5,7 +5,12 @@ const TEXT =
 
 const PAY = "Pay Rs 2,999 registration fee for your laptop.";
 const HTML = "<img src=x onerror=alert(1)>";
-const at = (quote: string) => ({ quote, start: TEXT.indexOf(quote), end: TEXT.indexOf(quote) + quote.length });
+const at = (quote: string) => ({
+  quote,
+  start: TEXT.indexOf(quote),
+  end: TEXT.indexOf(quote) + quote.length,
+  source: "pattern" as const,
+});
 
 export function makeReport(overrides: Partial<Report> = {}): Report {
   return {
@@ -13,7 +18,7 @@ export function makeReport(overrides: Partial<Report> = {}): Report {
     level_label: "High risk",
     summary: "High risk: asks you to pay Rs 2,999 before joining, and 1 more warning sign.",
     points: 108,
-    ruleset_version: "2026.12-m1",
+    ruleset_version: "2026.12-m1.5",
     language: "en",
     partial: false,
     analysis_mode: "test_reader_and_rules",
