@@ -96,6 +96,7 @@ def test_unexpected_analysis_error_marks_check_failed(
 ) -> None:
     class BrokenLLM:
         name = "broken"
+        requires_guard = False
 
         def complete(self, system: str, user: str) -> object:
             raise RuntimeError("provider down")
