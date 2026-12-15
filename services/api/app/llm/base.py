@@ -9,8 +9,8 @@ class LLMResult:
     text: str
     input_tokens: int = 0
     output_tokens: int = 0
-    # Estimated cost of this call in Indian rupees.
-    cost_inr: float = 0.0
+    # Real cost of this call in US dollars (provider prices and the daily cap are in dollars).
+    cost_usd: float = 0.0
 
 
 class LLMClient(Protocol):
@@ -18,4 +18,8 @@ class LLMClient(Protocol):
 
     def complete(self, system: str, user: str) -> LLMResult:
         """Send one prompt and return the raw text of the reply."""
+        ...
+
+    def max_cost_usd(self, system: str, user: str) -> float:
+        """The most this call could cost, reserved against the daily cap before it runs."""
         ...

@@ -152,6 +152,12 @@ export interface components {
             end: number;
             /** Quote */
             quote: string;
+            /**
+             * Source
+             * @default pattern
+             * @enum {string}
+             */
+            source: "pattern" | "ai";
             /** Start */
             start: number;
         };
@@ -280,6 +286,8 @@ export interface components {
             next_steps: string[];
             /** Partial */
             partial: boolean;
+            /** Partial Reason */
+            partial_reason?: string | null;
             /** Payment Warning */
             payment_warning?: string | null;
             /** Points */

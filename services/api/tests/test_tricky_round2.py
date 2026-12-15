@@ -1,7 +1,8 @@
 """Ten new tricky sentences, written after the payment-direction fix and run once without tuning.
 
 Three were wrong on that first run. #6 and #9 were fixed in the next round (their causes, not the
-exact sentences). #4 stays a documented known failure, marked xfail(strict=True).
+exact sentences). #4 is handled by POSSIBLE_PAYMENT from a verified LLM claim (decision 39), so the
+pattern rules are expected not to fire on it. KNOWN_MISS stays for future known failures.
 strict=True makes the suite fail as soon as one of them starts passing, so the mark must then be
 removed instead of silently hiding a change.
 """
@@ -30,9 +31,10 @@ CASES = [
     ),
     pytest.param(
         "The training is completely free; you only need to cover Rs 1,200 for the course material.",
-        {"PAY_BEFORE_JOIN": True},
+        # Decision 39: the pattern rules don't catch this wording, and PAY_BEFORE_JOIN fires only
+        # from them. With an LLM claim it becomes POSSIBLE_PAYMENT (Medium): test_payment_claims.
+        {"PAY_BEFORE_JOIN": False},
         id="4-free-training-but-cover-cost",
-        marks=KNOWN_MISS,
     ),
     pytest.param(
         "We do not ask for any payment, and your stipend is Rs 9,000 per month.",

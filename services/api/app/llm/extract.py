@@ -1,27 +1,40 @@
-"""Ask the LLM for claims, validate them, retry once, then verify every quote."""
+"""Ask the LLM for claims, validate them, retry once, then verify every claim in code.
+
+With a Guard, every call first reserves its maximum cost against the daily cap, runs under a
+timeout, and is skipped while the circuit breaker is open. Any failure gives a rules-only result
+with a reason, never a failed check.
+"""
 
 import json
 import re
+import time
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import ValidationError
 
 from app.extraction.evidence import verify_evidence
-from app.llm.base import LLMClient
+from app.llm.base import LLMClient, LLMResult
+from app.llm.guard import CallTimeout, Guard, call_with_timeout
 from app.llm.prompts import EXTRACTION_SYSTEM_PROMPT, build_extraction_prompt
 from app.llm.schemas import Extraction
 
 MAX_ATTEMPTS = 2
 _CODE_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
+FailureReason = Literal[
+    "ai_invalid_output", "ai_daily_limit", "ai_timeout", "ai_paused", "ai_error"
+]
+
 
 @dataclass(frozen=True)
 class ExtractionOutcome:
-    # None when the model never returned valid output; the report is then rules only.
+    # None when the model never returned usable output; the report is then rules only.
     extraction: Extraction | None
     attempts: int
     dropped_claims: int
-    cost_inr: float
+    cost_usd: float
+    failure_reason: FailureReason | None = None
 
     @property
     def partial(self) -> bool:
@@ -32,16 +45,56 @@ def _parse(text: str) -> Extraction:
     return Extraction.model_validate(json.loads(_CODE_FENCE.sub("", text.strip())))
 
 
-def extract_claims(client: LLMClient, masked_text: str) -> ExtractionOutcome:
+def _call(
+    client: LLMClient, prompt: str, guard: Guard | None, deadline: float
+) -> tuple[LLMResult | None, FailureReason | None]:
+    if guard is None:
+        return client.complete(EXTRACTION_SYSTEM_PROMPT, prompt), None
+    if not guard.breaker.allow():
+        return None, "ai_paused"
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return None, "ai_timeout"
+    max_cost = client.max_cost_usd(EXTRACTION_SYSTEM_PROMPT, prompt)
+    reservation = guard.ledger.reserve(max_cost)
+    if reservation is None:
+        return None, "ai_daily_limit"
+    try:
+        result = call_with_timeout(
+            client, EXTRACTION_SYSTEM_PROMPT, prompt, min(guard.call_timeout_s, remaining)
+        )
+    except CallTimeout:
+        # The real cost is unknown, so the full reservation stays spent.
+        guard.ledger.settle(reservation, max_cost)
+        guard.breaker.record_failure()
+        return None, "ai_timeout"
+    except Exception:
+        guard.ledger.settle(reservation, max_cost)
+        guard.breaker.record_failure()
+        return None, "ai_error"
+    guard.ledger.settle(reservation, result.cost_usd)
+    return result, None
+
+
+def extract_claims(
+    client: LLMClient, masked_text: str, guard: Guard | None = None
+) -> ExtractionOutcome:
     prompt = build_extraction_prompt(masked_text)
+    deadline = time.monotonic() + (guard.total_timeout_s if guard else float("inf"))
     cost = 0.0
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        result = client.complete(EXTRACTION_SYSTEM_PROMPT, prompt)
-        cost += result.cost_inr
+        result, failure = _call(client, prompt, guard, deadline)
+        if result is None:
+            return ExtractionOutcome(None, attempt, 0, cost, failure)
+        cost += result.cost_usd
         try:
             extraction = _parse(result.text)
         except (ValueError, ValidationError):
+            if guard:
+                guard.breaker.record_failure()
             continue
+        if guard:
+            guard.breaker.record_success()
         verified, dropped = verify_evidence(extraction, masked_text)
         return ExtractionOutcome(verified, attempt, dropped, cost)
-    return ExtractionOutcome(None, MAX_ATTEMPTS, 0, cost)
+    return ExtractionOutcome(None, MAX_ATTEMPTS, 0, cost, "ai_invalid_output")

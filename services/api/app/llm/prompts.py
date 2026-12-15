@@ -22,7 +22,12 @@ Return only a JSON object that matches this JSON schema, with no other text:
 
 For every claim, "quote" must be copied character for character from the offer text, and "value"
 is a short normalised value. Leave a field empty or null when the offer does not say it. Use
-fees_requested only for money the candidate is asked to pay."""
+fees_requested only for money the candidate is asked to pay.
+
+In "payments", list every mention of money changing hands: who pays (candidate, employer or
+unclear), who receives, the amount in whole rupees if stated, a short reason, the stage, and
+whether the text says the payment is NOT required (negated). Salary, stipend and reimbursement are
+paid by the employer. Copy the quote exactly."""
 
 
 def neutralise_tags(text: str) -> str:

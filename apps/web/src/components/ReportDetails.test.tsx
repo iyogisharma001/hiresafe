@@ -98,3 +98,29 @@ test("high reports do not show the question to copy", () => {
   render(<ReportDetails report={makeReport({ confirm_question: null })} />);
   expect(screen.queryByRole("button", { name: "Copy question" })).toBeNull();
 });
+
+test("evidence found only by the AI reading is labelled", () => {
+  const quote = "you only need to cover Rs 1,200 for the course material.";
+  const text = `The training is free; ${quote}`;
+  render(
+    <ReportDetails
+      report={makeReport({
+        level: "medium",
+        level_label: "Medium risk",
+        masked_text: text,
+        reasons: [
+          {
+            rule_id: "POSSIBLE_PAYMENT",
+            severity: "medium",
+            points: 20,
+            title: "This may ask you to pay. Check this line.",
+            explanation: "Check the highlighted line.",
+            evidence: [{ quote, start: text.indexOf(quote), end: text.length, source: "ai" }],
+          },
+        ],
+      })}
+    />,
+  );
+  expect(screen.getByText("This may ask you to pay. Check this line.")).toBeDefined();
+  expect(screen.getByText(/found by the AI reading, not confirmed by the fixed rules/)).toBeDefined();
+});

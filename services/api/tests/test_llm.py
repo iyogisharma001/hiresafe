@@ -28,7 +28,7 @@ def test_fake_llm_extracts_verified_claims() -> None:
     assert extraction.sender_domain.value == "nimbusanalytics.in"
     assert extraction.salary is not None and extraction.salary.value == "Rs 15,000 per month"
     assert extraction.interview_process is not None
-    assert outcome.cost_inr == 0
+    assert outcome.cost_usd == 0
 
 
 def test_every_kept_quote_is_in_the_text() -> None:

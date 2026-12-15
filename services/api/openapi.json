@@ -117,6 +117,15 @@
             "title": "Quote",
             "type": "string"
           },
+          "source": {
+            "default": "pattern",
+            "enum": [
+              "pattern",
+              "ai"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
           "start": {
             "title": "Start",
             "type": "integer"
@@ -448,6 +457,17 @@
           "partial": {
             "title": "Partial",
             "type": "boolean"
+          },
+          "partial_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partial Reason"
           },
           "payment_warning": {
             "anyOf": [

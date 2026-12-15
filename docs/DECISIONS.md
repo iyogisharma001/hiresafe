@@ -121,3 +121,29 @@ Small decisions made while building, with the reason. Newest last.
     - *Measuring it.* Run the eval runner twice (regex only, regex + LLM claims) on the held-out synthetic set and,
       more importantly, on real consented offers; report recall, precision, cost per check and the
       LLM-only and regex-only hits separately.
+
+## M1.5 (2026-12-15)
+
+39. **Approved changes to the decision 38 proposal.** If only the LLM finds a payment, the new rule POSSIBLE_PAYMENT
+    (Medium, 20 points) fires with the wording "This may ask you to pay. Check this line." PAY_BEFORE_JOIN stays
+    Critical and fires only from the pattern rules; LLM fee quotes no longer add PAY_BEFORE_JOIN evidence. If both
+    find the same payment (overlapping text), only PAY_BEFORE_JOIN counts. Known failure #4 ("cover Rs 1,200 for the
+    course material") is therefore expected to become Medium. To be reviewed after testing on real offers.
+40. **Claim verification.** With an amount, the amount must appear inside the quote. Without one, the quote must
+    contain a clear fee or payment request. Claims in warning sentences are ignored.
+41. **Daily spending cap $0.25 by default,** stored per UTC day in Postgres as whole micro-dollars. Each call reserves
+    its maximum possible cost with one atomic `INSERT ... ON CONFLICT DO UPDATE ... WHERE` statement and is settled to
+    the real cost afterwards (a timed-out call keeps its full reservation, since its real cost is unknown).
+42. **Real LLM approval gate.** Synthetic results can reject the LLM but cannot approve it. The real LLM stays off by
+    default until tested on at least 10 real scams and 10 real genuine offers: it must catch at least one more scam
+    than rules only, with no extra genuine offer marked High, and the owner reviews every new Medium.
+43. **Counts next to percentages** in every evaluation report, for example "9 of 10 (90.0%)".
+44. **Costs are in US dollars** (`cost_usd`), because provider prices and the cap are in dollars.
+45. **The fake LLM is a plumbing test.** It reads payments with simple patterns, so "rules + fake LLM" results show
+    that the claim path works, not how good a real LLM would be.
+46. **Held-out contamination in the fake, corrected.** When I first wrote the fake LLM's payment cue words, right
+    after writing the new payment set, I included words that appear only in its held-out examples ("top up",
+    "investment", "insurance", "paid in advance", "lagte", "अंशदान", "भेजा जाएगा"). I removed them before running
+    any evaluation. The same person still wrote the held-out examples and the fake, so "rules + fake LLM" held-out
+    numbers on the payment set are weak evidence even after this correction. No pattern rule changed in M1.5, so
+    the rules-only numbers are not affected.
