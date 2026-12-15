@@ -18,7 +18,7 @@ export function makeReport(overrides: Partial<Report> = {}): Report {
     level_label: "High risk",
     summary: "High risk: asks you to pay Rs 2,999 before joining, and 1 more warning sign.",
     points: 108,
-    ruleset_version: "2026.12-m1.5",
+    ruleset_version: "2026.12-real1",
     language: "en",
     partial: false,
     analysis_mode: "test_reader_and_rules",

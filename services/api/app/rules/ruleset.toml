@@ -1,6 +1,6 @@
 # HireSafe ruleset. Change points or thresholds only here, and bump the version when you do.
 # The version is stored with every report.
-version = "2026.12-m1.5"
+version = "2026.12-real1"
 
 [thresholds]
 # High: any Critical rule, or total >= high_points with >= 1 High rule or >= 2 Medium rules.
@@ -91,6 +91,13 @@ points = 20
 active = true
 title = "This may ask you to pay. Check this line."
 explanation = "The AI reading found a line that may ask you to pay money, but the fixed rules did not confirm it. Read the highlighted line and ask the recruiter in writing before paying anything."
+
+[rules.FEE_MENTIONED]
+severity = "medium"
+points = 20
+active = true
+title = "This program charges a fee but doesn't say how much. Ask before you register."
+explanation = "The message says there is a fee, a cost or a discount on a fee, but gives no amount. Ask for the full amount in writing before you register or share anything."
 
 [unreal_pay]
 # Pay at or above these amounts (in rupees) counts as unusually high.
