@@ -71,3 +71,17 @@ Small decisions made while building, with the reason. Newest last.
     waits for the worker to finish, checks the level, rules and masking, then deletes the check.
 31. **Feedback needs no token.** Anyone with the report link can leave feedback; comments are masked. Abuse limits
     come with rate limiting in M3.
+32. **PAY_BEFORE_JOIN decides who pays whom.** It fires on (A) a fee word next to an amount ("registration fee of
+    Rs 1,500", "Rs 2,000 deposit") or (B) an instruction to the candidate to pay next to an amount ("Pay Rs 200",
+    "999 rupay bhejo"), within 6 words. Salary, earning, free, reimbursed or "if" elsewhere in the clause no longer
+    cancel it. "Registration" or "deposit" without money is not a payment. "Pay you" / "we will pay" is the employer
+    paying. Charges for travel, relocation, food and similar expenses are not hiring fees.
+33. **Negation is scoped to the request,** not the clause: English negators up to 4 words before ("never share",
+    "no fee"), Hindi and Hinglish negators up to 2 words before or after ("mat bhejo", "fees nahi", "साझा न करें").
+    NO_INTERVIEW looks further ahead in Hindi and Hinglish because the negation ends the clause ("bina interview ke
+    selection nahi hota").
+34. **Warning sentences never fire** PAY_BEFORE_JOIN, ASKS_SECRET, NO_INTERVIEW or EARLY_ID_DOCS: a third party asking
+    ("if anyone asks..."), "report it to us", "beware". Words like "fraud" or "scam" alone do not count, because
+    scammers write "this is not a fraud".
+35. **Known misses are kept as strict xfail tests** (`tests/test_tricky_round2.py`) until approved fixes land, so they
+    are visible in every run and the suite fails as soon as one starts passing.
