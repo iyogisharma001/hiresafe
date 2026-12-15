@@ -61,3 +61,13 @@ Small decisions made while building, with the reason. Newest last.
 26. **Job queue behind a small interface.** The API calls `JobQueue.enqueue(check_id)`. Production uses Procrastinate;
     tests swap in a recording queue and run the analysis function directly. The real worker path is covered by the
     CI smoke check against Docker.
+27. **All M1 rules live in one file**, `app/rules/checks.py`, one function per rule, instead of one module per rule.
+    Eight short functions side by side are easier to read and compare.
+28. **Reports say who read the facts.** `analysis_mode` is `test_reader_and_rules` when the fake LLM was used, so the
+    website never calls the fake reader "AI".
+29. **The eval results file is committed** (`evals/results/latest.md`) so each PR shows the current numbers.
+    Real examples (`evals/data/real/`) are git-ignored by default.
+30. **CI smoke check** (`scripts/smoke_check.py`, standard library only) posts a fictional scam to the Docker stack,
+    waits for the worker to finish, checks the level, rules and masking, then deletes the check.
+31. **Feedback needs no token.** Anyone with the report link can leave feedback; comments are masked. Abuse limits
+    come with rate limiting in M3.
