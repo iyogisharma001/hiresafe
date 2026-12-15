@@ -11,6 +11,8 @@ class LLMResult:
     output_tokens: int = 0
     # Real cost of this call in US dollars (provider prices and the daily cap are in dollars).
     cost_usd: float = 0.0
+    # Why generation stopped, when the provider says ("end_turn", "max_tokens", "refusal").
+    stop_reason: str | None = None
 
 
 class LLMClient(Protocol):

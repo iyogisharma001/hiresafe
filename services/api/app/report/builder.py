@@ -52,6 +52,8 @@ PARTIAL_REASONS = {
     "ai_timeout": "The AI step took too long, so this report uses rules only.",
     "ai_paused": "The AI step is paused after repeated errors, so this report uses rules only.",
     "ai_error": "The AI step failed, so this report uses rules only.",
+    "ai_rate_limited": "The AI service was busy, so this report uses rules only.",
+    "ai_refused": "The AI service declined to read this text, so this report uses rules only.",
 }
 
 CHECKED = [

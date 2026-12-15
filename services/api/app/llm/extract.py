@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from app.extraction.evidence import verify_evidence
 from app.llm.base import LLMClient, LLMResult
+from app.llm.errors import LLMRateLimitError, LLMTimeoutError
 from app.llm.guard import CallTimeout, Guard, GuardRequiredError, call_with_timeout
 from app.llm.prompts import EXTRACTION_SYSTEM_PROMPT, build_extraction_prompt
 from app.llm.schemas import Extraction
@@ -23,7 +24,13 @@ MAX_ATTEMPTS = 2
 _CODE_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
 FailureReason = Literal[
-    "ai_invalid_output", "ai_daily_limit", "ai_timeout", "ai_paused", "ai_error"
+    "ai_invalid_output",
+    "ai_daily_limit",
+    "ai_timeout",
+    "ai_paused",
+    "ai_error",
+    "ai_rate_limited",
+    "ai_refused",
 ]
 
 
@@ -55,6 +62,8 @@ def _call(
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         return None, "ai_timeout"
+    if guard.ledger.is_blocked():
+        return None, "ai_daily_limit"
     max_cost = client.max_cost_usd(EXTRACTION_SYSTEM_PROMPT, prompt)
     reservation = guard.ledger.reserve(max_cost)
     if reservation is None:
@@ -63,11 +72,16 @@ def _call(
         result = call_with_timeout(
             client, EXTRACTION_SYSTEM_PROMPT, prompt, min(guard.call_timeout_s, remaining)
         )
-    except CallTimeout:
+    except (CallTimeout, LLMTimeoutError):
         # The real cost is unknown, so the full reservation stays spent.
         guard.ledger.settle(reservation, max_cost)
         guard.breaker.record_failure()
         return None, "ai_timeout"
+    except LLMRateLimitError:
+        # A 429 is rejected before the model runs, so nothing was spent.
+        guard.ledger.settle(reservation, 0.0)
+        guard.breaker.record_failure()
+        return None, "ai_rate_limited"
     except Exception:
         guard.ledger.settle(reservation, max_cost)
         guard.breaker.record_failure()
@@ -90,7 +104,12 @@ def extract_claims(
         if result is None:
             return ExtractionOutcome(None, attempt, 0, cost, failure)
         cost += result.cost_usd
+        if result.stop_reason == "refusal":
+            # A refusal would repeat; stop here and use rules only.
+            return ExtractionOutcome(None, attempt, 0, cost, "ai_refused")
         try:
+            if result.stop_reason == "max_tokens":
+                raise ValueError("output was cut off")
             extraction = _parse(result.text)
         except (ValueError, ValidationError):
             if guard:

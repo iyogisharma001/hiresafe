@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,8 +14,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://hiresafe:hiresafe@localhost:5435/hiresafe"
     # Comma-separated list of origins allowed to call the API from a browser.
     cors_origins: str = "http://localhost:3000"
-    # "fake" needs no key. A real provider is added later.
+    # "fake" (default, no key, no cost) or "anthropic" (Claude Haiku 5.5). The real provider needs
+    # BOTH LLM_PROVIDER=anthropic and ANTHROPIC_API_KEY. Keep it off until decision 42 is met.
     llm_provider: str = "fake"
+    anthropic_api_key: SecretStr | None = None
+    llm_max_output_tokens: int = 2_000
     # Daily LLM spending cap in US dollars, and timeouts in seconds (decision 41).
     llm_daily_cap_usd: float = 0.25
     llm_call_timeout_s: float = 10.0
