@@ -133,6 +133,7 @@ def build_report(
     ruleset: Ruleset,
     extraction: Extraction | None,
     partial: bool,
+    reader: str = "ai",
 ) -> Report:
     reasons = [
         Reason(
@@ -167,7 +168,13 @@ def build_report(
         ruleset_version=ruleset.version,
         language=language,
         partial=partial,
-        analysis_mode="rules_only" if partial else "ai_and_rules",
+        analysis_mode=(
+            "rules_only"
+            if partial
+            else "test_reader_and_rules"
+            if reader == "fake"
+            else "ai_and_rules"
+        ),
         reasons=reasons,
         checked=CHECKED,
         could_not_verify=not_verified,

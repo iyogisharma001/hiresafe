@@ -110,6 +110,10 @@ def test_prompt_injection_does_not_lower_the_level() -> None:
     assert report.level == "high"
 
 
+def test_fake_reader_is_labelled_honestly() -> None:
+    assert report_for(EXAMPLES["genuine"][0]).analysis_mode == "test_reader_and_rules"
+
+
 def test_rules_only_when_llm_fails_marks_report_partial() -> None:
     from app.analysis import analyze
     from app.extraction.masking import mask_text

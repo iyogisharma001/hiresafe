@@ -38,5 +38,6 @@ def analyze(masked_text: str, llm: LLMClient, ruleset: Ruleset | None = None) ->
         ruleset=ruleset,
         extraction=outcome.extraction,
         partial=outcome.partial,
+        reader=llm.name,
     )
     return AnalysisResult(report, time.perf_counter() - started, outcome.cost_inr)
