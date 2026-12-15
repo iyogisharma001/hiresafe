@@ -15,7 +15,7 @@ from pydantic import ValidationError
 
 from app.extraction.evidence import verify_evidence
 from app.llm.base import LLMClient, LLMResult
-from app.llm.guard import CallTimeout, Guard, call_with_timeout
+from app.llm.guard import CallTimeout, Guard, GuardRequiredError, call_with_timeout
 from app.llm.prompts import EXTRACTION_SYSTEM_PROMPT, build_extraction_prompt
 from app.llm.schemas import Extraction
 
@@ -79,6 +79,9 @@ def _call(
 def extract_claims(
     client: LLMClient, masked_text: str, guard: Guard | None = None
 ) -> ExtractionOutcome:
+    # Unknown clients are treated as paid: only explicit fakes may run without the guard.
+    if guard is None and getattr(client, "requires_guard", True):
+        raise GuardRequiredError(f"LLM client {client.name!r} needs the spending guard.")
     prompt = build_extraction_prompt(masked_text)
     deadline = time.monotonic() + (guard.total_timeout_s if guard else float("inf"))
     cost = 0.0
