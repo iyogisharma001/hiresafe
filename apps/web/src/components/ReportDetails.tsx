@@ -33,6 +33,9 @@ export function ReportDetails({ report }: { report: Report }) {
           </p>
         )}
         <p className="text-lg">{report.summary}</p>
+        {report.fee_note && report.fee_note !== report.summary && (
+          <p className="font-medium">{report.fee_note}</p>
+        )}
         {report.follow_up_note && <p>{report.follow_up_note}</p>}
         {report.partial && (
           <p className="rounded border border-slate-400 bg-slate-100 p-3 text-sm">

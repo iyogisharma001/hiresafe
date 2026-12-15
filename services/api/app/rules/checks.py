@@ -418,8 +418,106 @@ _PRESSURE = _rx(
 _NO_RUSH = _rx(r"\bno rush\b|\btake your time\b|\bno deadline\b|कोई जल्दी नहीं")
 
 
+# Something the sender promises to do within a time ("offer letter issued within 48 hours", "we
+# will send it within a day") is not pressure on the student. English puts the verb before the
+# time; Hindi and Hinglish put it after.
+_SENDER_ACTS_BEFORE = _rx(
+    r"\b(?:issued|sent|shared|delivered|processed|provided|released|dispatched|emailed|credited|"
+    r"we will (?:send|share|issue|email|provide|process|release)|you will (?:receive|get))\b"
+    r"(?:\W+\w+){0,5}\W+$"
+)
+_SENDER_ACTS_AFTER = _rx(
+    r"^(?:\W+\S+){0,6}?\W+(?:भेजा जाएगा|भेज दिया जाएगा|जारी किया जाएगा|दिया जाएगा|"
+    r"bhej diya jayega|bheja jayega|mil jayega|de diya jayega)"
+)
+
+
+def _student_deadline(text: str, m: re.Match[str]) -> bool:
+    return not (
+        _SENDER_ACTS_BEFORE.search(text[: m.start()]) or _SENDER_ACTS_AFTER.search(text[m.end() :])
+    )
+
+
 def pressure(ctx: Context) -> list[Span]:
-    return [s for s in ctx.sentences if _PRESSURE.search(s.text) and not _NO_RUSH.search(s.text)]
+    hits: list[Span] = []
+    for s in ctx.sentences:
+        if _NO_RUSH.search(s.text):
+            continue
+        if any(_student_deadline(s.text, m) for m in _PRESSURE.finditer(s.text)):
+            hits.append(s)
+    return hits
+
+
+# --- FEE_MENTIONED -------------------------------------------------------------------------
+# The program charges a fee but gives no amount: "Course fee: applicable", "a nominal fee applies",
+# "fees payable after registration", "20% off the course fee". Not when there is no fee, the fee is
+# a company's charge to its clients, the employer pays, or the sentence is a warning. If the amount
+# is stated anywhere (PAY_BEFORE_JOIN), only PAY_BEFORE_JOIN counts (see app.rules.engine).
+
+_FEE_N = r"(?:fees?|charges?|cost)"
+_FEE_NO_AMOUNT = _rx(
+    # Label with a non-amount value: "Course Fee: Applicable", "Training Charges - payable".
+    r"\b(?:program(?:me)?|training|course|registration|enrol(?:l)?ment|joining|internship|tuition)"
+    rf"\s+{_FEE_N}\s*(?:structure\s*)?[:\-–]?\s*(?:is\s+|are\s+)?"
+    r"(?:applicable|applies|apply|payable|extra|charged|varies|vary)\b"
+    r"|\bfee\s+structure\s*(?:is\s*)?applicable\b"
+    # "A nominal joining fee applies", "a small registration fee will apply".
+    r"|\b(?:nominal|small|minimal|token|one-time|minor)\s+(?:\w+\s+)?(?:fees?|charges?)\s+"
+    r"(?:applies|apply|will apply|is charged|are charged|is applicable|are applicable|is payable)\b"
+    # "Fees become payable once you pre-register".
+    r"|\b(?:fees?|charges?)\s+(?:are\s+|is\s+|will be\s+|become\s+|becomes\s+)?"
+    r"(?:applicable|payable|charged|collected|due)\s+(?:after|on|upon|at|once)\b"
+    # "the applicable training fees".
+    r"|\bapplicable\s+(?:program(?:me)?\s+|training\s+|course\s+)?(?:fees?|charges?)\b"
+    # A discount on a fee that is never stated: "20% off the course fee".
+    r"|\b\d{1,3}\s?%\s+(?:off\s+|(?:discount|scholarship|grant|waiver|concession)\s+"
+    r"(?:on|in|off|for)\s+)"
+    rf"(?:the\s+|your\s+)?(?:\w+\s+){{0,2}}(?:{_FEE_N}|price)\b"
+    # "The internship fee varies by domain".
+    r"|\b(?:fees?|cost)\s+(?:varies|vary|depends|depend)\b"
+    # Hinglish and Hindi.
+    r"|\bfees?\s+(?:lagegi|lagega|lagti hai|lagenge|apply hogi|applicable hai|deni hogi"
+    r"|dena hoga)\b"
+    r"|(?:शुल्क|फीस)\s+(?:लागू|लगेगा|लगेगी|लगेंगे|देना होगा|देनी होगी)"
+)
+_NO_FEE_VALUE = _rx(
+    rf"{_FEE_N}\s*[:\-–]\s*(?:none|nil|zero|0\b|free|waived|n/?a\b|not applicable|nahi|कोई नहीं)"
+)
+_CLIENT_FEES = _rx(r"\b(?:clients?|customers?|businesses)\b")
+
+
+def fee_mentioned(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        if is_warning(sentence.text):
+            continue
+        for unit in split_units(sentence):
+            t = unit.text
+            if _money_spans(t) or _NO_FEE_VALUE.search(t) or _CLIENT_FEES.search(t):
+                continue
+            if _employer_pays(t) or re.search(r"(?i)\breimburs", t):
+                continue
+            if any(not negated_around(t, m.start(), m.end()) for m in _FEE_NO_AMOUNT.finditer(t)):
+                hits.append(unit)
+    return hits
+
+
+# --- Programs that say nothing about fees ----------------------------------------------------
+
+_PROGRAM = _rx(
+    r"\b(?:training|internship|upskilling|skills?\s+development|certification|certified|bootcamp|"
+    r"placement)\s+(?:(?:&|and)\s+\w+\s+)?(?:program(?:me)?|initiative|course|drive)\b"
+    r"|\b(?:this|the|our)\s+program(?:me)?\b|(?:प्रशिक्षण|इंटर्नशिप)\s+कार्यक्रम"
+)
+_ANY_FEE_INFO = _rx(
+    r"\b(?:fees?|charges?|cost|costs|price|paid|payment|pay|free|scholarship|discount|deposit)\b"
+    r"|शुल्क|फीस|भुगतान|मुफ्त|निःशुल्क"
+)
+
+
+def program_without_fee_info(text: str) -> bool:
+    """A training or internship program that says nothing at all about fees."""
+    return bool(_PROGRAM.search(text)) and not _ANY_FEE_INFO.search(text)
 
 
 # --- CHAT_ONLY -----------------------------------------------------------------------------

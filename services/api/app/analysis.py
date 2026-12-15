@@ -10,6 +10,7 @@ from app.llm.extract import extract_claims
 from app.llm.guard import Guard
 from app.report.builder import build_report
 from app.report.models import Report
+from app.rules.checks import program_without_fee_info
 from app.rules.config import Ruleset, load_ruleset
 from app.rules.engine import run_rules
 from app.rules.scoring import score
@@ -43,5 +44,6 @@ def analyze(
         partial=outcome.partial,
         partial_reason=outcome.failure_reason,
         reader=llm.name,
+        fee_unknown=program_without_fee_info(masked_text),
     )
     return AnalysisResult(report, time.perf_counter() - started, outcome.cost_usd)

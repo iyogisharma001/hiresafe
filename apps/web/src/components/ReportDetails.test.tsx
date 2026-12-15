@@ -124,3 +124,25 @@ test("evidence found only by the AI reading is labelled", () => {
   expect(screen.getByText("This may ask you to pay. Check this line.")).toBeDefined();
   expect(screen.getByText(/found by the AI reading, not confirmed by the fixed rules/)).toBeDefined();
 });
+
+test("the no-fee-information note is shown once, even when it is also the summary", () => {
+  const note = "This message doesn't say whether there's a fee. Ask before you register.";
+  const { rerender } = render(
+    <ReportDetails
+      report={makeReport({
+        level: "not_enough_information",
+        level_label: "Not enough information",
+        reasons: [],
+        summary: note,
+        fee_note: note,
+      })}
+    />,
+  );
+  expect(screen.getAllByText(note).length).toBe(1);
+  rerender(
+    <ReportDetails
+      report={makeReport({ level: "not_enough_information", summary: "Other summary.", fee_note: note })}
+    />,
+  );
+  expect(screen.getByText(note)).toBeDefined();
+});

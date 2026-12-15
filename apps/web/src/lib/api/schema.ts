@@ -264,6 +264,8 @@ export interface components {
             /** Disclaimer */
             disclaimer: string;
             extracted: components["schemas"]["ExtractedDetails"];
+            /** Fee Note */
+            fee_note?: string | null;
             /** Follow Up Note */
             follow_up_note?: string | null;
             /**

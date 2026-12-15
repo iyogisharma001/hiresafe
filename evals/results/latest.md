@@ -17,7 +17,7 @@ All synthetic numbers are **rules only, synthetic data** and do not measure real
 | Genuine marked High | 0 of 10 | 0 of 10 |
 | Scams flagged | 10 of 10 (100.0%) | 10 of 10 (100.0%) |
 | Precision | 10 of 12 (83.3%) | 10 of 12 (83.3%) |
-| Median time | 2.2 ms | 1.8 ms |
+| Median time | 2.2 ms | 2.9 ms |
 | Cost per 1,000 checks | $0.00 | $0.00 |
 
 #### rules_only
@@ -57,7 +57,7 @@ Mistakes (rules_only, tuning): 2 of 20
 - Not enough information: 8 of 20 (40.0%)
 - Exact rule match with expected_rules: 20 of 20 (100.0%)
 - Partial (rules only after an AI failure): 0 of 20 (0.0%)
-- Median time per check: 1.8 ms
+- Median time per check: 2.9 ms
 - Cost: $0.0000 per check, $0.00 per 1,000
 
 | Label \ Level | high | medium | low | not_enough_information |
@@ -79,7 +79,7 @@ Mistakes (rules_fake_llm, tuning): 2 of 20
 | Genuine marked High | 0 of 5 | 0 of 5 |
 | Scams flagged | 7 of 7 (100.0%) | 7 of 7 (100.0%) |
 | Precision | 7 of 9 (77.8%) | 7 of 9 (77.8%) |
-| Median time | 1.9 ms | 1.9 ms |
+| Median time | 1.9 ms | 2.5 ms |
 | Cost per 1,000 checks | $0.00 | $0.00 |
 
 #### rules_only
@@ -119,7 +119,7 @@ Mistakes (rules_only, heldout): 2 of 12
 - Not enough information: 3 of 12 (25.0%)
 - Exact rule match with expected_rules: 12 of 12 (100.0%)
 - Partial (rules only after an AI failure): 0 of 12 (0.0%)
-- Median time per check: 1.9 ms
+- Median time per check: 2.5 ms
 - Cost: $0.0000 per check, $0.00 per 1,000
 
 | Label \ Level | high | medium | low | not_enough_information |
@@ -143,7 +143,7 @@ Mistakes (rules_fake_llm, heldout): 2 of 12
 | Genuine marked High | 0 of 11 | 0 of 11 |
 | Scams flagged | 4 of 13 (30.8%) | 13 of 13 (100.0%) |
 | Precision | 4 of 4 (100.0%) | 13 of 14 (92.9%) |
-| Median time | 0.8 ms | 1.0 ms |
+| Median time | 0.9 ms | 1.3 ms |
 | Cost per 1,000 checks | $0.00 | $0.00 |
 
 #### rules_only
@@ -158,7 +158,7 @@ Mistakes (rules_fake_llm, heldout): 2 of 12
 - Not enough information: 20 of 24 (83.3%)
 - Exact rule match with expected_rules: 14 of 24 (58.3%)
 - Partial (rules only after an AI failure): 0 of 24 (0.0%)
-- Median time per check: 0.8 ms
+- Median time per check: 0.9 ms
 - Cost: $0.0000 per check, $0.00 per 1,000
 
 | Label \ Level | high | medium | low | not_enough_information |
@@ -191,7 +191,7 @@ Mistakes (rules_only, tuning): 10 of 24
 - Not enough information: 10 of 24 (41.7%)
 - Exact rule match with expected_rules: 22 of 24 (91.7%)
 - Partial (rules only after an AI failure): 0 of 24 (0.0%)
-- Median time per check: 1.0 ms
+- Median time per check: 1.3 ms
 - Cost: $0.0000 per check, $0.00 per 1,000
 
 | Label \ Level | high | medium | low | not_enough_information |
@@ -213,7 +213,7 @@ Mistakes (rules_fake_llm, tuning): 2 of 24
 | Genuine marked High | 0 of 7 | 0 of 7 |
 | Scams flagged | 2 of 9 (22.2%) | 6 of 9 (66.7%) |
 | Precision | 2 of 2 (100.0%) | 6 of 6 (100.0%) |
-| Median time | 0.8 ms | 0.9 ms |
+| Median time | 0.6 ms | 1.0 ms |
 | Cost per 1,000 checks | $0.00 | $0.00 |
 
 #### rules_only
@@ -228,7 +228,7 @@ Mistakes (rules_fake_llm, tuning): 2 of 24
 - Not enough information: 14 of 16 (87.5%)
 - Exact rule match with expected_rules: 8 of 16 (50.0%)
 - Partial (rules only after an AI failure): 0 of 16 (0.0%)
-- Median time per check: 0.8 ms
+- Median time per check: 0.6 ms
 - Cost: $0.0000 per check, $0.00 per 1,000
 
 | Label \ Level | high | medium | low | not_enough_information |
@@ -259,7 +259,7 @@ Mistakes (rules_only, heldout): 8 of 16
 - Not enough information: 10 of 16 (62.5%)
 - Exact rule match with expected_rules: 10 of 16 (62.5%)
 - Partial (rules only after an AI failure): 0 of 16 (0.0%)
-- Median time per check: 0.9 ms
+- Median time per check: 1.0 ms
 - Cost: $0.0000 per check, $0.00 per 1,000
 
 | Label \ Level | high | medium | low | not_enough_information |

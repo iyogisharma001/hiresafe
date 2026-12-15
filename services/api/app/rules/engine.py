@@ -5,7 +5,7 @@ from typing import Literal
 
 from app.extraction.entities import Entity
 from app.llm.schemas import Extraction
-from app.rules.checks import RULE_CHECKS, Context
+from app.rules.checks import RULE_CHECKS, Context, fee_mentioned
 from app.rules.config import Ruleset
 from app.rules.text import Span, is_warning
 
@@ -67,10 +67,20 @@ def run_rules(
             unique.setdefault((span.start, span.end), span)
         if unique:
             hits.append(RuleHit(rule_id, sorted(unique.values(), key=lambda s: s.start)))
+    fee_spans: list[Span] = []
+    fee_rule = ruleset.rules.get("FEE_MENTIONED")
+    # If the amount is stated anywhere (PAY_BEFORE_JOIN), "doesn't say how much" is not true.
+    if fee_rule is not None and fee_rule.active and not pattern_payments:
+        fee_spans = fee_mentioned(ctx)
+        unique_fee = {(s.start, s.end): s for s in fee_spans}
+        if unique_fee:
+            hits.append(
+                RuleHit("FEE_MENTIONED", sorted(unique_fee.values(), key=lambda s: s.start))
+            )
     possible = ruleset.rules.get("POSSIBLE_PAYMENT")
     if possible is not None and possible.active:
         unique_ai: dict[tuple[int, int], Span] = {}
-        for span in possible_payment(ctx, pattern_payments):
+        for span in possible_payment(ctx, pattern_payments + fee_spans):
             unique_ai.setdefault((span.start, span.end), span)
         if unique_ai:
             evidence = sorted(unique_ai.values(), key=lambda s: s.start)
