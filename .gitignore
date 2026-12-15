@@ -22,3 +22,6 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+# Real evaluation examples stay local unless you decide to commit them.
+evals/data/real/
