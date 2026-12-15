@@ -1,7 +1,7 @@
-"""Split text into sentences and clauses, and spot negation and warnings inside a clause.
+"""Split text into sentences and clauses, and spot negation and warnings.
 
-A negation cancels only the clause it is in: in "We never charge any fee, only a refundable
-deposit of Rs 2,000" the first clause is negated and the second is not.
+Negation is scoped to the words right around one claim: in "We never charge any fee, only a
+refundable deposit of Rs 2,000" the fee is negated and the deposit is not.
 """
 
 import re
@@ -10,12 +10,22 @@ from dataclasses import dataclass
 # Sentence ends at . ! ? । or a newline, but not after common abbreviations such as "Rs." or "Pvt.".
 _SENTENCE_END = re.compile(
     r"(?<!\bRs)(?<!\brs)(?<!\bPvt)(?<!\bLtd)(?<!\bCo)(?<!\bDr)(?<!\bMr)(?<!\bMs)(?<!\bNo)(?<!\bSt)"
-    r"(?<!\bMrs)(?<!\bInc)[.!?](?=\s|$)|[।\n]"
+    r"(?<!\bMrs)(?<!\bInc)[.!?](?=\s|$)|।"
+    # A line break ends a sentence, except right after a label such as "Registration Fee -".
+    r"|(?<![:\-–])(?<![:\-–] )\n"
 )
 # Clause boundaries: commas not inside numbers, semicolons, colons, and contrast words.
 _CLAUSE_BREAK = re.compile(
     r"(?<!\d),|,(?!\d)|;|:(?!\s?\[)|\s(?=(?:but|only|however|except|although|though|lekin|magar|"
     r"sirf|bas|kewal|balki|whereas)\b)|\s(?=(?:लेकिन|परंतु|केवल|सिर्फ|बल्कि)(?:\s|$))",
+    re.IGNORECASE,
+)
+
+# Strong breaks only. A fee label and its amount stay together across ":", "-", "only", "sirf":
+# "Registration fee: Rs 999 only", "Registration fees sirf Rs 499 hai".
+_STRONG_BREAK = re.compile(
+    r"(?<!\d),|,(?!\d)|;|\s(?=(?:but|however|except|although|though|lekin|magar|balki|whereas)\b)"
+    r"|\s(?=(?:लेकिन|परंतु|बल्कि)(?:\s|$))",
     re.IGNORECASE,
 )
 
@@ -30,7 +40,14 @@ _NEG_BEFORE_EN = re.compile(
 # "fees nahi", "साझा न करें", "मत भेजें").
 _NEG_HI = re.compile(r"(?i)\b(?:nahi|nahin|nhi|mat|na)\b|नहीं|मत|(?:^|\s)न(?:\s|$)|कभी नहीं")
 # Phrases containing a negation word that do not negate anything.
-_NOT_REAL_NEGATION = re.compile(r"(?i)\b(?:non[- ]refundable|not refundable|no refunds?)\b")
+# Phrases containing a negation word that do not negate a claim: refund terms and reassurance
+# ("Do not worry the Rs 1,500 fee is refundable", "chinta mat karo", "चिंता मत कीजिए").
+_NOT_REAL_NEGATION = re.compile(
+    r"(?i)\b(?:non[- ]refundable|not refundable|no refunds?|(?:do not|don't|dont|no need to) worry"
+    r"|don't be (?:afraid|scared)|no tension|(?:tension|chinta|fikar|fikr) (?:mat|na) "
+    r"(?:lo|lena|lijiye|karo|karein|kijiye|karna))\b"
+    r"|(?:चिंता|फिक्र|टेंशन) (?:मत|न) (?:करें|करो|कीजिए|लें)|घबराएं नहीं|घबराइए नहीं|घबराओ मत"
+)
 # Sentences that warn about scams rather than make a request: a third party asking, or "report it".
 _WARNING = re.compile(
     r"(?i)\b(?:if|in case|agar)\s+(?:anyone|anybody|someone|somebody|any person|any one|koi|kisi)\b"
@@ -70,10 +87,10 @@ def split_sentences(text: str) -> list[Span]:
     return spans
 
 
-def split_clauses(sentence: Span) -> list[Span]:
+def split_clauses(sentence: Span, breaks: re.Pattern[str] = _CLAUSE_BREAK) -> list[Span]:
     spans: list[Span] = []
     start = 0
-    for m in _CLAUSE_BREAK.finditer(sentence.text):
+    for m in breaks.finditer(sentence.text):
         span = _strip_span(sentence.text, start, m.start() if m.group(0).isspace() else m.end())
         if span:
             spans.append(Span(span.text, sentence.start + span.start, sentence.start + span.end))
@@ -101,6 +118,11 @@ def negated_around(text: str, start: int, end: int, *, hindi_after_words: int = 
     if _NEG_HI.search(" ".join(before[-2:])):
         return True
     return bool(_NEG_HI.search(" ".join(after[:hindi_after_words])))
+
+
+def split_units(sentence: Span) -> list[Span]:
+    """Clauses split only at strong breaks, so a label and its value stay in one unit."""
+    return split_clauses(sentence, _STRONG_BREAK)
 
 
 def is_warning(sentence: str) -> bool:

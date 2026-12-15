@@ -1,6 +1,7 @@
 """Ten new tricky sentences, written after the payment-direction fix and run once without tuning.
 
-Three were wrong on that first run. They are marked xfail(strict=True): reported, not yet fixed.
+Three were wrong on that first run. #6 and #9 were fixed in the next round (their causes, not the
+exact sentences). #4 stays a documented known failure, marked xfail(strict=True).
 strict=True makes the suite fail as soon as one of them starts passing, so the mark must then be
 removed instead of silently hiding a change.
 """
@@ -42,7 +43,6 @@ CASES = [
         "Security ke naam pe Rs 1,000 lagega, joining ke baad lauta denge.",
         {"PAY_BEFORE_JOIN": True},
         id="6-hinglish-security-lagega",
-        marks=KNOWN_MISS,
     ),
     pytest.param(
         "हम किसी भी प्रकार का शुल्क नहीं लेते, केवल 500 रुपये का प्रोसेसिंग चार्ज देना होगा।",
@@ -58,7 +58,6 @@ CASES = [
         "You don't need to attend any interview; just send your Aadhaar and PAN to get the offer.",
         {"NO_INTERVIEW": True, "EARLY_ID_DOCS": True},
         id="9-dont-need-to-attend-interview",
-        marks=KNOWN_MISS,
     ),
     pytest.param(
         "OTP share karna zaroori hai warna offer cancel ho jayega.",
