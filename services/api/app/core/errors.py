@@ -1,0 +1,65 @@
+"""Consistent error responses: {"error": {"code", "message", "request_id"}}."""
+
+import logging
+import uuid
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.responses import Response
+
+logger = logging.getLogger(__name__)
+
+REQUEST_ID_HEADER = "X-Request-ID"
+
+
+def _request_id(request: Request) -> str:
+    return str(getattr(request.state, "request_id", "unknown"))
+
+
+def error_response(request: Request, status: int, code: str, message: str) -> JSONResponse:
+    request_id = _request_id(request)
+    return JSONResponse(
+        status_code=status,
+        content={"error": {"code": code, "message": message, "request_id": request_id}},
+        headers={REQUEST_ID_HEADER: request_id},
+    )
+
+
+class RequestIdMiddleware(BaseHTTPMiddleware):
+    """Gives every request a random ID, returned in the X-Request-ID header."""
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        # We generate our own ID instead of trusting a client-supplied one.
+        request.state.request_id = uuid.uuid4().hex
+        response = await call_next(request)
+        response.headers[REQUEST_ID_HEADER] = request.state.request_id
+        return response
+
+
+async def _http_error(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, StarletteHTTPException)  # noqa: S101
+    code = "not_found" if exc.status_code == 404 else "http_error"
+    return error_response(request, exc.status_code, code, str(exc.detail))
+
+
+async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(
+        request, 422, "invalid_request", "The request was not valid. Check the fields and retry."
+    )
+
+
+async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    # Log the type only: exception messages could contain user data.
+    logger.error("Unhandled error %s (request %s)", type(exc).__name__, _request_id(request))
+    return error_response(
+        request, 500, "internal_error", "Something went wrong on our side. Please try again."
+    )
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(StarletteHTTPException, _http_error)
+    app.add_exception_handler(RequestValidationError, _validation_error)
+    app.add_exception_handler(Exception, _unexpected_error)
