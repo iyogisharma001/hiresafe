@@ -17,6 +17,7 @@ from app.rules.text import (
     negated_around,
     split_clauses,
     split_sentences,
+    split_units,
     words_between,
 )
 
@@ -93,11 +94,15 @@ _PRONOUN = re.compile(r"(?i)\b(?:it|them|this|that|ise|use|unhe)\b|इसे|उ
 
 
 # --- PAY_BEFORE_JOIN -----------------------------------------------------------------------
-# Decide who pays whom. A payment by the candidate is either:
-#   A) a fee word next to an amount: "registration fee of Rs 1,500", "Rs 2,000 deposit", or
-#   B) a request for the candidate to pay next to an amount: "Pay Rs 200", "999 rupay bhejo".
-# Words about the employer paying (salary, earn, credited, reimbursed, free laptop) elsewhere in
-# the clause do not cancel A or B. "Registration" or "deposit" without money is not a payment.
+# Decide who pays whom. The candidate is the payer when a unit (a clause split only at strong
+# breaks, so "Registration fee: Rs 999 only" stays together) has one of:
+#   A) a fee word next to an amount: "registration fee of Rs 1,500", "Rs 2,000 deposit",
+#   B) an instruction to pay next to an amount: "Pay Rs 200", "999 rupay bhejo", "भुगतान करें",
+#   C) "payment of <amount>" after an instruction: "Complete the payment of Rs 1,499",
+#   D) an obligation after an amount: "Rs 2,000 must be paid", "Rs 2,000 dene honge", "lagenge".
+# It does not count when the employer is the payer ("We are happy to pay Rs 20,000", "The
+# company will deposit Rs 15,000"), when the fee itself is negated ("no fee"), or in a warning.
+# Salary, earning, free, reimbursed or "if" elsewhere in the unit do not cancel a payment.
 
 _FEE_WORD = _rx(
     r"\b(?:fees?|charges?|deposit|security amount|refundable amount|registration amount|"
@@ -108,17 +113,52 @@ _EXPENSE = _rx(
     r"\b(?:travel|relocation|accommodation|hotel|food|meal|commute|conveyance|internet|mobile|phone)"
     r"\s+(?:\w+\s+)?$|यात्रा\s+$"
 )
-# English: an instruction to the candidate. Checked with _asks_candidate below.
+# "deposit" used as a verb ("will deposit Rs 15,000", "deposit karegi") is not a fee.
+_DEPOSIT_AS_VERB_BEFORE = _rx(r"\b(?:will|shall|would|can|to|we|they|company)\s+$")
+_DEPOSIT_AS_VERB_AFTER = _rx(
+    r"^\s+(?:your|in|into|it|the salary|the stipend|karegi|karega|karenge|kar|kiya|ki jayegi"
+    r"|hoga|hogi)\b"
+)
+# Not followed by another Devanagari letter. The danda (U+0964, U+0965) may follow.
+_HINDI_END = r"(?![\u0900-\u0963\u0966-\u097F])"
 _PAY_VERB_EN = _rx(r"\b(?:pay|deposit|transfer|send|purchase|buy|remit)\b")
 _PAY_VERB_HI = _rx(
     r"\b(?:pay|payment|bhugtan|transfer)\s+(?:karo|karein|karna|kijiye|kare|kar do|kar dijiye)\b"
     r"|\b(?:bharo|bharein|bharna|bhar do|bhariye|bhejo|bhejein|bhej do|bhejna|bhejiye)\b"
     r"|\bjama\s+(?:karo|karein|karna|kijiye|kare|kar do|karne)\b"
-    r"|(?:भुगतान|जमा|ट्रांसफर)\s+(?:करें|करना|कीजिए|करो|कर दें|करने)|भरें|भरना|भरिए|भेजें|भेजो|भेजिए"
+    rf"|(?:भुगतान|जमा|ट्रांसफर)\s+(?:करें|करना|कीजिए|करो|कर दें|करने){_HINDI_END}"
+    rf"|(?:भरें|भरना|भरिए|भेजें|भेजो|भेजिए){_HINDI_END}"
 )
 _INSTRUCTION_BEFORE = _rx(
     r"(?:^|\b(?:please|kindly|must|to|and|but|so|or|then|now|just|first|simply|also)\s+)$"
     r"|\byou\s+(?:must|need to|have to|should|will have to|are required to)\s+$"
+)
+# C: "payment of <amount>" counts only after an instruction to the candidate.
+_PAYMENT_OF = _rx(
+    r"\b(?:complete|make|do|clear|submit|finish|process|initiate)\s+(?:the\s+|a\s+|your\s+)?"
+    r"(?:\w+\s+)?payment\s+of\b"
+    r"|\bpayment\s+(?:complete|puri|poori|done|clear)\s+(?:karo|karein|kijiye|kar do|kare)\b"
+    rf"|भुगतान\s+(?:पूरा|पूर्ण)\s+(?:करें|करो|कीजिए|कर दें){_HINDI_END}"
+)
+# D: an obligation right after the amount.
+_MUST_BE_PAID = _rx(
+    r"^\s*(?:\w+\s+)?(?:must|has to|have to|needs to|need to|is to|are to|should) be paid\b"
+    r"|^\s*(?:is|are) (?:payable|to be paid)\b"
+    r"|^\s*(?:\w+\s+)?(?:dene|dena|bharne|bharna|jama karne|jama karna)"
+    r" (?:honge|hoga|padenge|padega)\b"
+    r"|^\s*(?:\w+\s+)?(?:lagega|lagenge|lagegi|lagta hai|lagte hain)\b"
+    rf"|^\s*(?:\S+\s+)?(?:देने|देना|भरने|भरना|जमा करने|जमा करना) (?:होंगे|होगा|पड़ेंगे|पड़ेगा){_HINDI_END}"
+    rf"|^\s*(?:\S+\s+)?(?:लगेंगे|लगेगा|लगेगी){_HINDI_END}"
+)
+# Who is talking about paying: the employer ("we", "the company") or the candidate ("you").
+_EMPLOYER_SUBJECT = _rx(
+    r"\b(?:we|the company|company|employer|our company|our team|organisation|organization|hum)\b"
+    r"|कंपनी|(?:^|\s)हम(?:\s|$)"
+)
+_CANDIDATE_SUBJECT = _rx(r"\b(?:you|candidates?|aap|aapko)\b|आप|आपको")
+_EMPLOYER_PAY_VERB = _rx(
+    r"\b(?:pay|deposit|credit|transfer|give|send)\b|\b(?:denge|karegi|karega|karenge)\b"
+    r"|करेगी|करेंगे|करेगा|देंगे"
 )
 _MAX_WORDS_APART = 6
 
@@ -141,32 +181,54 @@ def _near(a_start: int, a_end: int, b: _Money, text: str) -> bool:
     return words_between(text, b.end, a_start) <= _MAX_WORDS_APART
 
 
-def _asks_candidate(text: str, m: re.Match[str]) -> bool:
-    """English pay verbs count only as an instruction: "Pay Rs 200", "please pay", "you must pay".
+def _employer_pays(text: str) -> bool:
+    """True when the employer is the subject paying ("We are happy to pay", "Company ... karegi").
 
-    "We will pay you" and "pay you" are the employer paying, so they do not count.
+    The last subject named wins, so "We need you to pay Rs 500" is still the candidate paying.
     """
+    employer = [m.start() for m in _EMPLOYER_SUBJECT.finditer(text)]
+    if not employer or not _EMPLOYER_PAY_VERB.search(text):
+        return False
+    candidate = [m.start() for m in _CANDIDATE_SUBJECT.finditer(text)]
+    # "aapke bank account me" names the candidate as receiver, not as subject.
+    candidate = [c for c in candidate if not re.match(r"(?i)aapke|आपके|your", text[c:])]
+    return max(employer) > max(candidate, default=-1)
+
+
+def _asks_candidate(text: str, m: re.Match[str]) -> bool:
+    """English pay verbs count only as instructions: "Pay Rs 200", "please pay", "you must pay"."""
     if re.match(r"\s+(?:you|to you)\b", text[m.end() :], re.IGNORECASE):
         return False
     return bool(_INSTRUCTION_BEFORE.search(text[: m.start()]))
 
 
+def _is_fee_word(text: str, m: re.Match[str]) -> bool:
+    if _EXPENSE.search(text[: m.start()]):
+        return False
+    deposit_as_verb = m.group(0).lower() == "deposit" and bool(
+        _DEPOSIT_AS_VERB_BEFORE.search(text[: m.start()])
+        or _DEPOSIT_AS_VERB_AFTER.search(text[m.end() :])
+    )
+    return not deposit_as_verb
+
+
 def payment_mentions(text: str) -> list[tuple[int, int]]:
-    """Spans in one clause where the candidate is asked to pay money."""
+    """Spans in one unit where the candidate is asked to pay money."""
+    if _employer_pays(text):
+        return []
     money = _money_spans(text)
     found: list[tuple[int, int]] = []
-    for fee in _FEE_WORD.finditer(text):
-        if _EXPENSE.search(text[: fee.start()]):
-            continue
+    triggers = [m for m in _FEE_WORD.finditer(text) if _is_fee_word(text, m)]
+    triggers += [m for m in _PAY_VERB_EN.finditer(text) if _asks_candidate(text, m)]
+    triggers += list(_PAY_VERB_HI.finditer(text))
+    triggers += list(_PAYMENT_OF.finditer(text))
+    for trigger in triggers:
         for amount in money:
-            if _near(fee.start(), fee.end(), amount, text):
-                found.append((min(fee.start(), amount.start), max(fee.end(), amount.end)))
-    verbs = [m for m in _PAY_VERB_EN.finditer(text) if _asks_candidate(text, m)]
-    verbs += list(_PAY_VERB_HI.finditer(text))
-    for verb in verbs:
-        for amount in money:
-            if _near(verb.start(), verb.end(), amount, text):
-                found.append((min(verb.start(), amount.start), max(verb.end(), amount.end)))
+            if _near(trigger.start(), trigger.end(), amount, text):
+                found.append((min(trigger.start(), amount.start), max(trigger.end(), amount.end)))
+    for amount in money:
+        if _MUST_BE_PAID.search(text[amount.end :]):
+            found.append((amount.start, amount.end))
     return [(a, b) for a, b in found if not negated_around(text, a, b)]
 
 
@@ -175,9 +237,9 @@ def pay_before_join(ctx: Context) -> list[Span]:
     for sentence in ctx.sentences:
         if is_warning(sentence.text):
             continue
-        for clause in split_clauses(sentence):
-            if payment_mentions(clause.text):
-                hits.append(clause)
+        for unit in split_units(sentence):
+            if payment_mentions(unit.text):
+                hits.append(unit)
     return hits
 
 
@@ -233,6 +295,13 @@ _NO_INTERVIEW = _rx(
     r"|\binterview nahi hoga|बिना (?:किसी )?(?:इंटरव्यू|साक्षात्कार)|(?:इंटरव्यू"
     r"|साक्षात्कार) की (?:कोई )?(?:जरूरत|ज़रूरत) नहीं"
     r"|सीधा चयन"
+    # "You don't need to attend any interview", "interview dene ki zarurat nahi": the negation is
+    # part of the signal here, so it sits inside the pattern.
+    r"|\b(?:don't|do not|won't|will not)\s+(?:need|have)\s+to\s+(?:attend|give|face|clear|take"
+    r"|appear (?:for|in))\s+(?:any |an |the )?interview"
+    r"|\bno need to (?:attend|give|face|clear|take|appear (?:for|in)) (?:any |an |the )?interview"
+    r"|\binterview (?:dene|dena|attend karne) ki (?:koi )?(?:zarurat|jarurat|zaroorat) nahi"
+    r"|(?:इंटरव्यू|साक्षात्कार) (?:देने|में शामिल होने) की (?:कोई )?(?:जरूरत|ज़रूरत|ज़रूरत) नहीं"
 )
 
 
@@ -293,9 +362,7 @@ def unreal_pay(ctx: Context) -> list[Span]:
     hits: list[Span] = []
     for sentence in ctx.sentences:
         fees = [
-            m
-            for c in split_clauses(sentence)
-            for m in _offset(payment_mentions(c.text), c, sentence)
+            m for c in split_units(sentence) for m in _offset(payment_mentions(c.text), c, sentence)
         ]
         for amount in find_amounts(sentence.text):
             if any(a <= amount.start < b for a, b in fees):

@@ -13,7 +13,7 @@
         "high_precision": 1.0,
         "not_enough_info_rate": 0.4,
         "exact_rule_match_rate": 1.0,
-        "median_seconds": 0.001697699975920841,
+        "median_seconds": 0.0015391499910037965,
         "cost_per_check_inr": 0.0,
         "confusion": {
           "scam": {
@@ -41,7 +41,7 @@
         "high_precision": 1.0,
         "not_enough_info_rate": 0.25,
         "exact_rule_match_rate": 1.0,
-        "median_seconds": 0.0013887500099372119,
+        "median_seconds": 0.0018329499871470034,
         "cost_per_check_inr": 0.0,
         "confusion": {
           "scam": {
@@ -82,7 +82,7 @@
           "PRESSURE",
           "CHAT_ONLY"
         ],
-        "seconds": 0.003650299971923232,
+        "seconds": 0.002970999979879707,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay Rs 2,999 before joining, and 5 more warning signs."
       },
@@ -102,7 +102,7 @@
           "ASKS_SECRET",
           "UNREAL_PAY"
         ],
-        "seconds": 0.0019600000232458115,
+        "seconds": 0.0017716000438667834,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay Rs 499 before joining, and 2 more warning signs."
       },
@@ -120,7 +120,7 @@
           "PAY_BEFORE_JOIN",
           "PRESSURE"
         ],
-        "seconds": 0.0018131000106222928,
+        "seconds": 0.001523599959909916,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay Rs 2,000 before joining, and 1 more warning sign."
       },
@@ -140,7 +140,7 @@
           "NO_INTERVIEW",
           "EARLY_ID_DOCS"
         ],
-        "seconds": 0.001683599955867976,
+        "seconds": 0.0015153000131249428,
         "cost_inr": 0.0,
         "summary": "High risk: uses a free email address while naming a company, and 2 more warning signs."
       },
@@ -152,7 +152,7 @@
         "split": "tuning",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.0017594999517314136,
+        "seconds": 0.0015087999636307359,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -164,7 +164,7 @@
         "split": "tuning",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.0014202999882400036,
+        "seconds": 0.0013493999722413719,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -180,7 +180,7 @@
         "fired_rules": [
           "FREE_EMAIL"
         ],
-        "seconds": 0.0016756000113673508,
+        "seconds": 0.001430200005415827,
         "cost_inr": 0.0,
         "summary": "Medium risk: uses a free email address while naming a company."
       },
@@ -192,7 +192,7 @@
         "split": "tuning",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.0019108999986201525,
+        "seconds": 0.0013088000123389065,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -214,7 +214,7 @@
           "PRESSURE",
           "CHAT_ONLY"
         ],
-        "seconds": 0.001888600003439933,
+        "seconds": 0.00166229996830225,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay Rs 1,499 before joining, and 3 more warning signs."
       },
@@ -236,7 +236,7 @@
           "UNREAL_PAY",
           "CHAT_ONLY"
         ],
-        "seconds": 0.0016118999919854105,
+        "seconds": 0.0015560999745503068,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay 999 rupay before joining, and 3 more warning signs."
       },
@@ -248,7 +248,7 @@
         "split": "tuning",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.001537199947051704,
+        "seconds": 0.0016748000052757561,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -260,7 +260,7 @@
         "split": "tuning",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.0013729999773204327,
+        "seconds": 0.0014348000404424965,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -280,7 +280,7 @@
           "UNREAL_PAY",
           "PRESSURE"
         ],
-        "seconds": 0.0013854000135324895,
+        "seconds": 0.0015163000207394361,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay 3,500 rupay before joining, and 2 more warning signs."
       },
@@ -300,7 +300,7 @@
           "NO_INTERVIEW",
           "PRESSURE"
         ],
-        "seconds": 0.0013371999957598746,
+        "seconds": 0.001554700022097677,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay 1500 रुपये before joining, and 2 more warning signs."
       },
@@ -320,7 +320,7 @@
           "EARLY_ID_DOCS",
           "CHAT_ONLY"
         ],
-        "seconds": 0.0012591999839060009,
+        "seconds": 0.001150099968072027,
         "cost_inr": 0.0,
         "summary": "High risk: asks for an OTP, PIN, CVV or password, and 2 more warning signs."
       },
@@ -332,7 +332,7 @@
         "split": "tuning",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.0021622999920509756,
+        "seconds": 0.0021157999872229993,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -344,7 +344,7 @@
         "split": "tuning",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.0009301999816671014,
+        "seconds": 0.0012936000130139291,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -360,7 +360,7 @@
         "fired_rules": [
           "FREE_EMAIL"
         ],
-        "seconds": 0.0017117999959737062,
+        "seconds": 0.0018541999743320048,
         "cost_inr": 0.0,
         "summary": "Medium risk: uses a free email address while naming a company."
       },
@@ -384,7 +384,7 @@
           "PRESSURE",
           "CHAT_ONLY"
         ],
-        "seconds": 0.0017783999792300165,
+        "seconds": 0.0017912000184878707,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay Rs 200 before joining, and 4 more warning signs."
       },
@@ -396,7 +396,7 @@
         "split": "tuning",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.0019255999941378832,
+        "seconds": 0.0028762000147253275,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -416,7 +416,7 @@
           "FREE_EMAIL",
           "PRESSURE"
         ],
-        "seconds": 0.0018977000145241618,
+        "seconds": 0.0028756000101566315,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay Rs 3,200 before joining, and 2 more warning signs."
       },
@@ -434,7 +434,7 @@
           "ASKS_SECRET",
           "NO_INTERVIEW"
         ],
-        "seconds": 0.0012255000183358788,
+        "seconds": 0.001335300039499998,
         "cost_inr": 0.0,
         "summary": "High risk: asks for an OTP, PIN, CVV or password, and 1 more warning sign."
       },
@@ -446,7 +446,7 @@
         "split": "heldout",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.0015352999907918274,
+        "seconds": 0.0023229000507853925,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -462,7 +462,7 @@
         "fired_rules": [
           "FREE_EMAIL"
         ],
-        "seconds": 0.0015989000094123185,
+        "seconds": 0.0022834999836049974,
         "cost_inr": 0.0,
         "summary": "Medium risk: uses a free email address while naming a company."
       },
@@ -482,7 +482,7 @@
           "UNREAL_PAY",
           "PRESSURE"
         ],
-        "seconds": 0.0016064000083133578,
+        "seconds": 0.003263499995227903,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay Rs 1,250 before joining, and 2 more warning signs."
       },
@@ -500,7 +500,7 @@
           "PAY_BEFORE_JOIN",
           "ASKS_SECRET"
         ],
-        "seconds": 0.0014397000195458531,
+        "seconds": 0.0031911000260151923,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay 2,000 रुपये before joining, and 1 more warning sign."
       },
@@ -512,7 +512,7 @@
         "split": "heldout",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.0012631999561563134,
+        "seconds": 0.0022393999970518053,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -532,7 +532,7 @@
           "PRESSURE",
           "CHAT_ONLY"
         ],
-        "seconds": 0.001024700002744794,
+        "seconds": 0.0013075000024400651,
         "cost_inr": 0.0,
         "summary": "Medium risk: asks for ID or bank documents before a verified offer, and 2 more warning signs."
       },
@@ -552,7 +552,7 @@
           "NO_INTERVIEW",
           "PRESSURE"
         ],
-        "seconds": 0.0013378000003285706,
+        "seconds": 0.0014264999772422016,
         "cost_inr": 0.0,
         "summary": "High risk: asks you to pay 1,999 rupay before joining, and 2 more warning signs."
       },
@@ -564,7 +564,7 @@
         "split": "heldout",
         "expected_rules": [],
         "fired_rules": [],
-        "seconds": 0.0020394999883137643,
+        "seconds": 0.001373999984934926,
         "cost_inr": 0.0,
         "summary": "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
       },
@@ -580,7 +580,7 @@
         "fired_rules": [
           "ASKS_SECRET"
         ],
-        "seconds": 0.0008860999951139092,
+        "seconds": 0.0007771000382490456,
         "cost_inr": 0.0,
         "summary": "High risk: asks for an OTP, PIN, CVV or password."
       },
@@ -596,7 +596,7 @@
         "fired_rules": [
           "FREE_EMAIL"
         ],
-        "seconds": 0.001171400013845414,
+        "seconds": 0.0013811999815516174,
         "cost_inr": 0.0,
         "summary": "Medium risk: uses a free email address while naming a company."
       }

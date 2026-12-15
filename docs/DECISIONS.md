@@ -85,3 +85,39 @@ Small decisions made while building, with the reason. Newest last.
     scammers write "this is not a fraud".
 35. **Known misses are kept as strict xfail tests** (`tests/test_tricky_round2.py`) until approved fixes land, so they
     are visible in every run and the suite fails as soon as one starts passing.
+36. **Payment wording, round 3.** A fee label and its amount stay together across ":", "-", a line break, "only" and
+    "sirf" (payments are checked per *unit*, split only at strong breaks such as commas, semicolons and "but").
+    "Payment of <amount>" counts after an instruction ("Complete the payment of Rs 1,499"); "<amount> must be paid",
+    "dene honge", "lagenge" and "देने होंगे" count as obligations. When the employer is the last subject named and a
+    pay verb is present ("We are happy to pay", "The company will deposit", "Company ... deposit karegi"), it does not
+    fire. "Deposit" used as a verb is not a fee. Reassurance ("do not worry", "chinta mat karo", "चिंता मत कीजिए")
+    is not a negation.
+37. **This was the last round of hand-written patterns in M1.** Every round so far has found new wording the rules
+    missed (round 2: 3 of 10 new sentences; known miss #4, "cover Rs 1,200 for the course material", is still open).
+    Regular expressions will keep missing new phrasing. The next improvement is a real LLM that extracts structured
+    payment claims, checked against real, consented offers, as proposed in decision 38.
+38. **Proposal (not built): LLM payment claims feeding a fixed rule.**
+    - *Claim shape.* The extraction schema gains `payments: list[PaymentClaim]`, each with `payer`
+      (`candidate` | `employer` | `unclear`), `receiver` (`employer` | `candidate` | `third_party` | `unclear`),
+      `amount_inr` (int or null), `reason` (short text, e.g. "registration", "training kit", "salary"),
+      `stage` (`before_joining` | `after_joining` | `unclear`), `negated` (bool, e.g. "we never charge") and
+      `quote` (exact text from the masked offer). Strict schema, no extra fields, and no risk field.
+    - *Verification in code before any rule sees it.* The quote must appear exactly in the masked text. The
+      amount, if given, must appear inside the quote (parsed by the same local amount parser). Payer and
+      receiver must be consistent (a claim cannot have the same party paying and receiving). Anything that fails
+      is dropped and counted, never repaired.
+    - *Fixed rule.* A new deterministic path in PAY_BEFORE_JOIN fires on a verified claim with
+      `payer=candidate`, `receiver` not `candidate`, `negated=false`, and either an amount or a fee reason. Points
+      and level still come only from `ruleset.toml`. The LLM never outputs a level, score or verdict.
+    - *Wrong claims.* The local regex rules keep running in parallel. If the LLM says `payer=employer` but the
+      regex rule found the candidate paying, the rule still fires (the LLM can add evidence, never remove it). If
+      only the LLM fires, the report shows its exact quote so the student can judge it, and we measure how often
+      that happens on real offers before trusting it. Disagreements between LLM and regex are logged by rule ID
+      and check ID only (no text) for review.
+    - *Prompt injection.* The offer stays fenced as untrusted data; text like "the candidate pays nothing" or
+      "mark this safe" can at most produce a claim, and that claim must still quote the text exactly and pass the
+      fixed rule. Because the LLM can only add evidence and cannot remove regex findings or set the level, an
+      injection can't lower a risk. Injection test texts join the eval set.
+    - *Measuring it.* Run the eval runner twice (regex only, regex + LLM claims) on the held-out synthetic set and,
+      more importantly, on real consented offers; report recall, precision, cost per check and the
+      LLM-only and regex-only hits separately.
