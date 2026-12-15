@@ -32,6 +32,7 @@ _HEADLINES = {
     "UNREAL_PAY": "promises unusually high pay for the work",
     "PRESSURE": "pushes you to act within a very short time",
     "CHAT_ONLY": "runs hiring only on WhatsApp or Telegram",
+    "POSSIBLE_PAYMENT": "may ask you to pay; check the highlighted line",
 }
 
 LATE_PAYMENT_NOTE = (
@@ -163,7 +164,10 @@ def build_report(
             points=ruleset.rules[hit.rule_id].points,
             title=ruleset.rules[hit.rule_id].title,
             explanation=ruleset.rules[hit.rule_id].explanation,
-            evidence=[Evidence(quote=s.text, start=s.start, end=s.end) for s in hit.evidence],
+            evidence=[
+                Evidence(quote=s.text, start=s.start, end=s.end, source=hit.source)
+                for s in hit.evidence
+            ],
         )
         for hit in sorted(hits, key=lambda h: -ruleset.rules[h.rule_id].points)
     ]

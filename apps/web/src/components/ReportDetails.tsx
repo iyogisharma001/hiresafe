@@ -62,6 +62,11 @@ export function ReportDetails({ report }: { report: Report }) {
                     <li key={`${ev.start}-${ev.end}`} className="text-sm">
                       <span className="sr-only">Quoted from the message: </span>
                       <q className="bg-yellow-100">{ev.quote}</q>
+                      {ev.source === "ai" && (
+                        <span className="ml-1 text-muted">
+                          (found by the AI reading, not confirmed by the fixed rules)
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
