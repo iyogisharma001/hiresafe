@@ -141,3 +141,9 @@ Small decisions made while building, with the reason. Newest last.
 44. **Costs are in US dollars** (`cost_usd`), because provider prices and the cap are in dollars.
 45. **The fake LLM is a plumbing test.** It reads payments with simple patterns, so "rules + fake LLM" results show
     that the claim path works, not how good a real LLM would be.
+46. **Held-out contamination in the fake, corrected.** When I first wrote the fake LLM's payment cue words, right
+    after writing the new payment set, I included words that appear only in its held-out examples ("top up",
+    "investment", "insurance", "paid in advance", "lagte", "अंशदान", "भेजा जाएगा"). I removed them before running
+    any evaluation. The same person still wrote the held-out examples and the fake, so "rules + fake LLM" held-out
+    numbers on the payment set are weak evidence even after this correction. No pattern rule changed in M1.5, so
+    the rules-only numbers are not affected.
