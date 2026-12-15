@@ -64,7 +64,7 @@ def test_full_flow_queued_then_complete_report(
     assert {"PAY_BEFORE_JOIN", "NO_INTERVIEW", "FREE_EMAIL", "PRESSURE"} <= {
         r["rule_id"] for r in report["reasons"]
     }
-    assert report["ruleset_version"] == "2026.12-m1"
+    assert report["ruleset_version"] == "2026.12-m1.5"
     assert "9876543210" not in str(done)
 
 
@@ -99,6 +99,9 @@ def test_unexpected_analysis_error_marks_check_failed(
 
         def complete(self, system: str, user: str) -> object:
             raise RuntimeError("provider down")
+
+        def max_cost_usd(self, system: str, user: str) -> float:
+            return 0.0
 
     check_id = uuid.UUID(create(client)["id"])
     assert process_check(check_id, session_factory, BrokenLLM()) == "failed"  # type: ignore[arg-type]

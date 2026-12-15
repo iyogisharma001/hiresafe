@@ -4,10 +4,13 @@ from pathlib import Path
 import pytest
 
 from scripts.evals import (
+    PAYMENT_FILE,
     SYNTHETIC_FILE,
     InvalidExample,
     Prediction,
     compute_metrics,
+    count_pct,
+    load_all,
     load_jsonl,
     mistakes,
     split_for_group,
@@ -51,6 +54,9 @@ def test_metrics_treat_high_and_medium_as_flagged() -> None:
     assert m.high_precision == 1.0
     assert m.not_enough_info_rate == pytest.approx(2 / 5)
     assert m.confusion["scam"]["medium"] == 1
+    assert (m.scams_flagged, m.scams, m.genuine_flagged, m.genuine) == (2, 3, 1, 2)
+    assert m.missed_scam_ids == ["x"]
+    assert m.false_alarm_ids == ["x"]
 
 
 def test_mistakes_list_label_and_rule_errors() -> None:
@@ -131,3 +137,17 @@ def test_import_rejects_unmasked_data_and_keeps_groups_together(tmp_path: Path) 
     assert all(r["synthetic"] is False and r["source_type"] == "real" for r in rows)
     again, errors = import_file(source, target)
     assert again == 0
+
+
+def test_counts_are_shown_next_to_percentages() -> None:
+    assert count_pct(9, 10) == "9 of 10 (90.0%)"
+    assert count_pct(0, 0) == "0 of 0 (n/a)"
+
+
+def test_payment_set_is_valid_and_loaded_with_its_set_name() -> None:
+    rows = load_jsonl(PAYMENT_FILE)
+    assert len(rows) == 40
+    assert {r["split"] for r in rows} == {"tuning", "heldout"}
+    assert all(r["synthetic"] for r in rows)
+    sets = {r["set"] for r in load_all()}
+    assert {"core", "payment"} <= sets

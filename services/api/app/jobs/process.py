@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.analysis import analyze
 from app.db.models import Check
 from app.llm.base import LLMClient
+from app.llm.guard import Guard
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,10 @@ Outcome = Literal["missing", "already_finished", "partial", "complete", "failed"
 
 
 def process_check(
-    check_id: uuid.UUID, session_factory: sessionmaker[Session], llm: LLMClient
+    check_id: uuid.UUID,
+    session_factory: sessionmaker[Session],
+    llm: LLMClient,
+    guard: Guard | None = None,
 ) -> Outcome:
     with session_factory() as session:
         check = session.get(Check, check_id)
@@ -29,7 +33,7 @@ def process_check(
         check.status = "running"
         session.commit()
         try:
-            result = analyze(check.masked_text or "", llm)
+            result = analyze(check.masked_text or "", llm, guard=guard)
         except Exception as exc:
             # Log the error type and ID only: never the offer text.
             logger.error("Check %s failed: %s", check_id, type(exc).__name__)

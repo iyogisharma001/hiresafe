@@ -1,11 +1,19 @@
 # Evaluation
 
-`data/synthetic.jsonl` holds 32 **synthetic** examples (16 English, 7 Hindi, 9 Hinglish; 17 scam, 15 genuine),
-including genuine offers that look suspicious. They were written before the rules existed and are split
-into `tuning` (20) and `heldout` (12). Rules were tuned only on unit tests and the tuning split.
+Two synthetic sets, both written before the code they test and both split into `tuning` and `heldout`:
 
-Caveat: the same person (with AI help) wrote the rules and both splits, so even held-out results are
-optimistic. Only real, independently collected examples can measure real-world accuracy.
+- `data/synthetic.jsonl` ("core"): 32 examples (16 English, 7 Hindi, 9 Hinglish; 17 scam, 15 genuine),
+  written before the M1 rules (20 tuning, 12 held-out).
+- `data/payment_wording.jsonl` ("payment"): 40 examples (19 English, 11 Hindi, 10 Hinglish; 22 scam,
+  18 genuine), written before the M1.5 payment-claim code (24 tuning, 16 held-out). Mostly indirect payment
+  wording ("cover Rs 1,200", "contribution", "kharcha uthana") and employer-pays text.
+
+The runner evaluates every example in two modes on the same text: `rules_only` and `rules_fake_llm`
+(pattern rules plus claims from the deterministic fake LLM). The fake is a plumbing test, not a measure
+of a real model. Synthetic results can reject an LLM but cannot approve it (docs/DECISIONS.md, 42).
+
+Caveat: the same person (with AI help) wrote the rules, the fake and every split, so even held-out results
+are optimistic. Only real, independently collected examples can measure real-world accuracy.
 
 ## Format (one JSON object per line)
 
