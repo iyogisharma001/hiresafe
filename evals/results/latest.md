@@ -13,7 +13,7 @@
 - High only: recall 100.0%, precision 100.0%
 - Not enough information rate: 40.0%
 - Exact rule match with expected_rules: 100.0%
-- Median time per check: 1.1 ms
+- Median time per check: 1.7 ms
 - Cost per check: Rs 0.00
 
 | Label \ Level | high | medium | low | not_enough_information |
@@ -35,7 +35,7 @@ Mistakes in the tuning split: 2
 - High only: recall 85.7%, precision 100.0%
 - Not enough information rate: 25.0%
 - Exact rule match with expected_rules: 100.0%
-- Median time per check: 0.9 ms
+- Median time per check: 1.4 ms
 - Cost per check: Rs 0.00
 
 | Label \ Level | high | medium | low | not_enough_information |
