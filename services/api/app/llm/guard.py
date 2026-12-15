@@ -5,6 +5,7 @@ then is settled to the real cost. Because the check and the reservation happen i
 statement (Postgres locks the day's row), parallel workers can never push spend past the cap.
 """
 
+import logging
 import math
 import threading
 import time
@@ -20,6 +21,7 @@ from sqlalchemy import Engine, text
 from app.llm.base import LLMClient, LLMResult
 
 MICRO = 1_000_000
+logger = logging.getLogger(__name__)
 
 _RESERVE = text(
     """
@@ -79,13 +81,29 @@ class SpendLedger:
         return Reservation(day, amount) if row else None
 
     def settle(self, reservation: Reservation, actual_usd: float) -> None:
-        """Replace the reservation with the real cost (never more than was reserved)."""
-        actual = min(to_micro(actual_usd), reservation.micro)
+        """Replace the reservation with the real cost, even when it is higher than reserved.
+
+        Recording the real cost keeps overspending visible. Once a day's spend passes the cap,
+        reserve() refuses every further call that day, including free ones.
+        """
+        actual = to_micro(actual_usd)
         with self.engine.begin() as conn:
             conn.execute(
                 _SETTLE,
                 {"day": reservation.day, "reserved": reservation.micro, "actual": actual},
             )
+        if actual > reservation.micro:
+            # Amounts and the day only: never offer text, prompts or keys.
+            logger.warning(
+                "LLM call cost %d micro-USD, more than reserved %d micro-USD (day %s)",
+                actual,
+                reservation.micro,
+                reservation.day.isoformat(),
+            )
+
+    def is_blocked(self) -> bool:
+        """True when today's settled spend has already passed the cap."""
+        return self.spend(self.today()).spent_usd * MICRO > self.cap_micro
 
     def spend(self, day: date) -> DaySpend:
         with self.engine.connect() as conn:
