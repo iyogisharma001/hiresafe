@@ -358,6 +358,7 @@
           "analysis_mode": {
             "enum": [
               "ai_and_rules",
+              "test_reader_and_rules",
               "rules_only"
             ],
             "title": "Analysis Mode",

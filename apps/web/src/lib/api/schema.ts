@@ -248,7 +248,7 @@ export interface components {
              * Analysis Mode
              * @enum {string}
              */
-            analysis_mode: "ai_and_rules" | "rules_only";
+            analysis_mode: "ai_and_rules" | "test_reader_and_rules" | "rules_only";
             /** Checked */
             checked: string[];
             /** Could Not Verify */
