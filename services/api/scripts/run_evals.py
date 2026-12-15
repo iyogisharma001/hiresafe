@@ -1,33 +1,67 @@
-r"""Run the evaluation set and write evals/results/latest.md and latest.json.
+r"""Run the evaluation in two modes on the same examples and write evals/results/latest.md / .json.
+
+Modes:
+  rules_only      - pattern rules only; the LLM step returns nothing.
+  rules_fake_llm  - pattern rules plus claims from the deterministic fake LLM.
+A real-LLM mode comes with the real adapter, and only runs after the owner approves its cost.
 
 Usage (from services/api): .venv\Scripts\python -m scripts.run_evals
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
 
 from app.analysis import analyze
-from app.core.config import get_settings
-from app.llm.factory import get_llm_client
+from app.llm.base import LLMClient, LLMResult
+from app.llm.fake import FakeLLM
 from scripts.evals import (
     LEVELS,
     RESULTS_DIR,
     Metrics,
     Prediction,
     compute_metrics,
+    count_pct,
     load_all,
     mistakes,
 )
 
-SYNTHETIC_LABEL = (
-    "Rules only, synthetic data. The fake LLM reader was used; these numbers measure the rules on "
-    "made-up examples and do not measure real-world or AI accuracy."
-)
+HEADER = [
+    "# HireSafe evaluation results",
+    "",
+    "**Synthetic results can reject the LLM but cannot approve it** (decision 42). The real LLM "
+    "stays off until it has been tested on at least 10 real scams and 10 real genuine offers.",
+    "",
+    "**The fake LLM is a plumbing test** (decision 45): `rules_fake_llm` shows that the claim path "
+    "works, not how good a real model would be. On the payment set, its held-out numbers are weak "
+    "evidence (decision 46).",
+    "",
+    "All synthetic numbers are **rules only, synthetic data** and do not measure real-world or AI "
+    "accuracy. Flagged = High or Medium.",
+    "",
+]
 
 
-def predict(rows: list[dict[str, Any]]) -> list[Prediction]:
-    llm = get_llm_client(get_settings())
+class NoLLM:
+    """The LLM step returns no claims, so only the pattern rules run."""
+
+    name = "none"
+
+    def complete(self, system: str, user: str) -> LLMResult:
+        return LLMResult(text="{}")
+
+    def max_cost_usd(self, system: str, user: str) -> float:
+        return 0.0
+
+
+MODES: dict[str, Callable[[], LLMClient]] = {
+    "rules_only": NoLLM,
+    "rules_fake_llm": FakeLLM,
+}
+
+
+def predict(rows: list[dict[str, Any]], llm: LLMClient) -> list[Prediction]:
     preds: list[Prediction] = []
     for row in rows:
         # Eval texts are already masked by the format's rules.
@@ -44,76 +78,105 @@ def predict(rows: list[dict[str, Any]]) -> list[Prediction]:
                 seconds=result.seconds,
                 cost_usd=result.cost_usd,
                 summary=result.report.summary,
+                partial=result.report.partial,
             )
         )
     return preds
 
 
-def _pct(value: float | None) -> str:
-    return "n/a" if value is None else f"{value * 100:.1f}%"
+def _ids(ids: list[str]) -> str:
+    return ", ".join(f"`{i}`" for i in ids) if ids else "none"
 
 
-def _table(m: Metrics) -> list[str]:
-    lines = [
+def _metrics_lines(m: Metrics) -> list[str]:
+    return [
         f"- Examples: {m.count} ({m.scams} scam, {m.genuine} genuine)",
-        f"- Recall (scams flagged High or Medium): {_pct(m.recall)}",
-        f"- Precision (flagged that are scams): {_pct(m.precision)}",
-        f"- False-positive rate (genuine flagged): {_pct(m.false_positive_rate)}",
-        f"- High only: recall {_pct(m.high_recall)}, precision {_pct(m.high_precision)}",
-        f"- Not enough information rate: {_pct(m.not_enough_info_rate)}",
-        f"- Exact rule match with expected_rules: {_pct(m.exact_rule_match_rate)}",
+        f"- Scams flagged (recall): {count_pct(m.scams_flagged, m.scams)}",
+        f"- Missed scams: {m.scams - m.scams_flagged} ({_ids(m.missed_scam_ids)})",
+        f"- Flagged that are scams (precision): {count_pct(m.scams_flagged, m.flagged)}",
+        f"- Genuine offers flagged (false alarms): {count_pct(m.genuine_flagged, m.genuine)} "
+        f"({_ids(m.false_alarm_ids)})",
+        f"- Genuine offers marked High: {count_pct(m.genuine_high, m.genuine)}",
+        f"- High only: recall {count_pct(m.scams_high, m.scams)}, "
+        f"precision {count_pct(m.scams_high, m.high)}",
+        f"- Not enough information: {count_pct(m.not_enough_info, m.count)}",
+        f"- Exact rule match with expected_rules: {count_pct(m.exact_rule_match, m.count)}",
+        f"- Partial (rules only after an AI failure): {count_pct(m.partial, m.count)}",
         f"- Median time per check: {m.median_seconds * 1000:.1f} ms",
-        f"- Cost per check: ${m.cost_per_check_usd:.4f}",
+        f"- Cost: ${m.cost_per_check_usd:.4f} per check, "
+        f"${m.cost_per_check_usd * 1000:.2f} per 1,000",
         "",
         "| Label \\ Level | " + " | ".join(LEVELS) + " |",
         "|---|" + "---|" * len(LEVELS),
+        *[
+            f"| {label} | " + " | ".join(str(row[level]) for level in LEVELS) + " |"
+            for label, row in m.confusion.items()
+        ],
+        "",
     ]
-    for label, row in m.confusion.items():
-        lines.append(f"| {label} | " + " | ".join(str(row[level]) for level in LEVELS) + " |")
-    return lines
 
 
-def render(preds: list[Prediction], source: str) -> list[str]:
-    lines = [f"## {source.capitalize()} examples", ""]
-    if source == "synthetic":
-        lines += [f"**{SYNTHETIC_LABEL}**", ""]
+def _comparison(by_mode: dict[str, Metrics]) -> list[str]:
+    modes = list(by_mode)
+    rows: list[tuple[str, Callable[[Metrics], str]]] = [
+        ("Missed scams", lambda m: f"{m.scams - m.scams_flagged} of {m.scams}"),
+        ("False alarms (Medium or High)", lambda m: f"{m.genuine_flagged} of {m.genuine}"),
+        ("Genuine marked High", lambda m: f"{m.genuine_high} of {m.genuine}"),
+        ("Scams flagged", lambda m: count_pct(m.scams_flagged, m.scams)),
+        ("Precision", lambda m: count_pct(m.scams_flagged, m.flagged)),
+        ("Median time", lambda m: f"{m.median_seconds * 1000:.1f} ms"),
+        ("Cost per 1,000 checks", lambda m: f"${m.cost_per_check_usd * 1000:.2f}"),
+    ]
+    lines = ["| Measure | " + " | ".join(modes) + " |", "|---|" + "---|" * len(modes)]
+    for name, fn in rows:
+        lines.append(f"| {name} | " + " | ".join(fn(by_mode[mode]) for mode in modes) + " |")
+    return lines + [""]
+
+
+def render(set_name: str, preds_by_mode: dict[str, list[Prediction]]) -> list[str]:
+    lines = [f"## Set: {set_name}", ""]
     for split in ("tuning", "heldout"):
-        subset = [p for p in preds if p.split == split]
-        if not subset:
+        subsets = {
+            mode: [p for p in preds if p.split == split] for mode, preds in preds_by_mode.items()
+        }
+        if not any(subsets.values()):
             continue
-        lines += [f"### {split.capitalize()} split", ""] + _table(compute_metrics(subset)) + [""]
-        errors = mistakes(subset)
-        lines.append(f"Mistakes in the {split} split: {len(errors)}")
-        lines.append("")
-        for p, problems in errors:
-            lines.append(
-                f"- `{p.id}` ({p.language}, {p.label}, got {p.level}): {'; '.join(problems)}"
-            )
-        lines.append("")
+        by_mode = {mode: compute_metrics(subset) for mode, subset in subsets.items()}
+        lines += [f"### {set_name} / {split}: rules only vs rules + fake LLM", ""]
+        lines += _comparison(by_mode)
+        for mode, metrics in by_mode.items():
+            lines += [f"#### {mode}", ""] + _metrics_lines(metrics)
+            errors = mistakes(subsets[mode])
+            lines.append(f"Mistakes ({mode}, {split}): {len(errors)} of {len(subsets[mode])}")
+            lines.append("")
+            for p, problems in errors:
+                lines.append(
+                    f"- `{p.id}` ({p.language}, {p.label}, got {p.level}): {'; '.join(problems)}"
+                )
+            lines.append("")
     return lines
 
 
 def main() -> None:
     rows = load_all()
-    sources = {
-        "synthetic": [r for r in rows if r["synthetic"]],
-        "real": [r for r in rows if not r["synthetic"]],
-    }
-    report = ["# HireSafe evaluation results", ""]
+    report = list(HEADER)
     data: dict[str, Any] = {}
-    for source, subset in sources.items():
+    for set_name in ("core", "payment", "real"):
+        subset = [r for r in rows if r["set"] == set_name]
         if not subset:
-            report += [f"## {source.capitalize()} examples", "", "None yet.", ""]
+            report += [f"## Set: {set_name}", "", "No examples yet.", ""]
             continue
-        preds = predict(subset)
-        report += render(preds, source)
-        data[source] = {
-            "label": SYNTHETIC_LABEL if source == "synthetic" else "real masked examples",
-            "by_split": {
-                split: asdict(compute_metrics([p for p in preds if p.split == split]))
-                for split in ("tuning", "heldout")
-            },
-            "predictions": [asdict(p) for p in preds],
+        preds_by_mode = {mode: predict(subset, make()) for mode, make in MODES.items()}
+        report += render(set_name, preds_by_mode)
+        data[set_name] = {
+            mode: {
+                "by_split": {
+                    split: asdict(compute_metrics([p for p in preds if p.split == split]))
+                    for split in ("tuning", "heldout")
+                },
+                "predictions": [asdict(p) for p in preds],
+            }
+            for mode, preds in preds_by_mode.items()
         }
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     (RESULTS_DIR / "latest.md").write_text("\n".join(report) + "\n", encoding="utf-8", newline="\n")

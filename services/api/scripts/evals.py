@@ -13,6 +13,9 @@ from app.extraction.masking import mask_text
 REPO_ROOT = Path(__file__).resolve().parents[3]
 EVALS_DIR = REPO_ROOT / "evals"
 SYNTHETIC_FILE = EVALS_DIR / "data" / "synthetic.jsonl"
+PAYMENT_FILE = EVALS_DIR / "data" / "payment_wording.jsonl"
+# Synthetic example sets, by name. Each row gets a "set" field from this.
+SYNTHETIC_SETS = {"core": SYNTHETIC_FILE, "payment": PAYMENT_FILE}
 REAL_DIR = EVALS_DIR / "data" / "real"
 RESULTS_DIR = EVALS_DIR / "results"
 
@@ -79,10 +82,12 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 def load_all() -> list[dict[str, Any]]:
-    rows = load_jsonl(SYNTHETIC_FILE)
+    rows: list[dict[str, Any]] = []
+    for name, path in SYNTHETIC_SETS.items():
+        rows.extend({**row, "set": name} for row in load_jsonl(path))
     if REAL_DIR.exists():
         for path in sorted(REAL_DIR.glob("*.jsonl")):
-            rows.extend(load_jsonl(path))
+            rows.extend({**row, "set": "real"} for row in load_jsonl(path))
     ids = [r["id"] for r in rows]
     duplicates = {i for i in ids if ids.count(i) > 1}
     if duplicates:
@@ -102,6 +107,7 @@ class Prediction:
     seconds: float
     cost_usd: float
     summary: str = ""
+    partial: bool = False
 
 
 @dataclass
@@ -109,6 +115,16 @@ class Metrics:
     count: int
     scams: int
     genuine: int
+    # Counts behind every percentage (decision 43).
+    scams_flagged: int
+    genuine_flagged: int
+    flagged: int
+    scams_high: int
+    genuine_high: int
+    high: int
+    not_enough_info: int
+    exact_rule_match: int
+    partial: int
     recall: float | None
     precision: float | None
     false_positive_rate: float | None
@@ -118,6 +134,8 @@ class Metrics:
     exact_rule_match_rate: float
     median_seconds: float
     cost_per_check_usd: float
+    missed_scam_ids: list[str] = field(default_factory=list)
+    false_alarm_ids: list[str] = field(default_factory=list)
     confusion: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
@@ -148,6 +166,15 @@ def compute_metrics(preds: Iterable[Prediction]) -> Metrics:
         count=len(preds),
         scams=len(scams),
         genuine=len(genuine),
+        scams_flagged=tp,
+        genuine_flagged=fp,
+        flagged=tp + fp,
+        scams_high=high_tp,
+        genuine_high=high_fp,
+        high=high_tp + high_fp,
+        not_enough_info=sum(p.level == "not_enough_information" for p in preds),
+        exact_rule_match=sum(sorted(p.fired_rules) == sorted(p.expected_rules) for p in preds),
+        partial=sum(p.partial for p in preds),
         recall=_ratio(tp, len(scams)),
         precision=_ratio(tp, tp + fp),
         false_positive_rate=_ratio(fp, len(genuine)),
@@ -163,6 +190,8 @@ def compute_metrics(preds: Iterable[Prediction]) -> Metrics:
         ),
         median_seconds=statistics.median([p.seconds for p in preds]) if preds else 0.0,
         cost_per_check_usd=(sum(p.cost_usd for p in preds) / len(preds)) if preds else 0.0,
+        missed_scam_ids=[p.id for p in scams if not flagged(p)],
+        false_alarm_ids=[p.id for p in genuine if flagged(p)],
         confusion=confusion,
     )
 
@@ -186,3 +215,10 @@ def mistakes(preds: Iterable[Prediction]) -> list[tuple[Prediction, list[str]]]:
         if problems:
             out.append((p, problems))
     return out
+
+
+def count_pct(num: int, den: int) -> str:
+    """'9 of 10 (90.0%)'; always show the counts next to the percentage (decision 43)."""
+    if den == 0:
+        return f"{num} of 0 (n/a)"
+    return f"{num} of {den} ({num / den * 100:.1f}%)"

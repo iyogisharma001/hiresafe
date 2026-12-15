@@ -44,15 +44,16 @@ _INTERVIEW_WORDS = re.compile(r"(?i)interview|इंटरव्यू|साक
 
 # Payment reading for the fake. A stand-in only: it shows the claim path works, not how good a
 # real model would be (see docs/DECISIONS.md, decision 45).
+# Cue words come only from the tuning split and earlier tests, never from held-out examples.
 _CANDIDATE_PAYS = re.compile(
-    r"(?i)\b(?:pay|cover|arrange|contribution|contribute|invest(?:ment)?|clear|top up|fees?|"
-    r"charges?|deposit|security|kharcha|kharch|uthana|le lo|lagte|lagenge|lagega|dena|bharo|jama)\b"
-    r"|शुल्क|फीस|खर्च|योगदान|अंशदान|भुगतान करें|जमा करें|उठाना"
+    r"(?i)\b(?:pay|cover|arrange|contribution|contribute|invest|clear|fees?|"
+    r"charges?|deposit|security|kharcha|kharch|uthana|le lo|lagenge|lagega|dena|bharo|jama)\b"
+    r"|शुल्क|फीस|खर्च|योगदान|भुगतान करें|जमा करें|उठाना"
 )
 _EMPLOYER_PAYS = re.compile(
     r"(?i)\b(?:stipend|salary|ctc|allowance|credited|reimburse|we will pay|we pay|company pays|"
-    r"provided by the company|insurance|milega|milegi|degi|dega|denge|earn|kamao|paid in advance)\b"
-    r"|स्टाइपेंड|वेतन|देगी|वापस करेगी|भेजा जाएगा|मिलेगा|कमाएं"
+    r"provided by the company|milega|milegi|degi|dega|denge|earn|kamao)\b"
+    r"|स्टाइपेंड|वेतन|देगी|वापस करेगी|मिलेगा|कमाएं"
 )
 _FAKE_NEGATION = re.compile(r"(?i)\b(?:no|never|not|nahi|nahin)\b|नहीं|निःशुल्क|मुफ्त")
 _BEFORE = re.compile(
