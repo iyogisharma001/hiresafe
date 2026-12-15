@@ -1,0 +1,62 @@
+"""Report shape, stored as JSON and returned by the API."""
+
+from typing import Literal
+
+from pydantic import BaseModel
+
+from app.extraction.language import Language
+from app.rules.config import Severity
+from app.rules.scoring import RiskLevel
+
+
+class Evidence(BaseModel):
+    quote: str
+    # Character offsets into masked_text, for highlighting.
+    start: int
+    end: int
+
+
+class Reason(BaseModel):
+    rule_id: str
+    severity: Severity
+    points: int
+    title: str
+    explanation: str
+    evidence: list[Evidence]
+
+
+class NotVerified(BaseModel):
+    rule_id: str | None
+    title: str
+    reason: str
+
+
+class ExtractedDetails(BaseModel):
+    """What the offer says, from verified LLM claims. Empty when AI extraction failed."""
+
+    company: str | None = None
+    role: str | None = None
+    salary: str | None = None
+    sender_domain: str | None = None
+    fees_requested: list[str] = []
+    documents_requested: list[str] = []
+    deadlines: list[str] = []
+
+
+class Report(BaseModel):
+    level: RiskLevel
+    level_label: str
+    summary: str
+    points: int
+    ruleset_version: str
+    language: Language
+    partial: bool
+    analysis_mode: Literal["ai_and_rules", "rules_only"]
+    reasons: list[Reason]
+    checked: list[str]
+    could_not_verify: list[NotVerified]
+    next_steps: list[str]
+    extracted: ExtractedDetails
+    masked_text: str
+    masking_note: str
+    disclaimer: str

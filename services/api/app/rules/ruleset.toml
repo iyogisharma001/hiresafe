@@ -1,0 +1,94 @@
+# HireSafe ruleset. Change points or thresholds only here, and bump the version when you do.
+# The version is stored with every report.
+version = "2026.12-m1"
+
+[thresholds]
+# High: any Critical rule, or total >= high_points with >= 1 High rule or >= 2 Medium rules.
+high_points = 60
+# Medium: total >= medium_points and not High.
+medium_points = 20
+
+[rules.PAY_BEFORE_JOIN]
+severity = "critical"
+points = 100
+active = true
+title = "Asks you to pay money"
+explanation = "Genuine employers do not charge fees or deposits to hire you, including for registration, training kits, ID cards or laptops."
+
+[rules.ASKS_SECRET]
+severity = "critical"
+points = 100
+active = true
+title = "Asks for an OTP, PIN, CVV or password"
+explanation = "No employer needs your OTP, PIN, CVV or passwords. Sharing them lets someone take money from your account."
+
+[rules.LOOKALIKE_DOMAIN]
+severity = "high"
+points = 40
+active = false
+title = "Website or email domain imitates a real company"
+explanation = "Needs a check of the company's official website, which HireSafe can't do yet."
+
+[rules.DOMAIN_MISMATCH]
+severity = "medium"
+points = 20
+active = false
+title = "Sender's domain doesn't match the company"
+explanation = "Needs a check of the company's official website, which HireSafe can't do yet."
+
+[rules.NEW_DOMAIN]
+severity = "medium"
+points = 20
+active = false
+title = "Domain was registered very recently"
+explanation = "Needs a domain registration lookup, which HireSafe can't do yet."
+
+[rules.FREE_EMAIL]
+severity = "medium"
+points = 20
+active = true
+title = "Uses a free email address while naming a company"
+explanation = "Companies usually write from their own domain. Some small startups do use Gmail, so confirm through another channel."
+
+[rules.NO_INTERVIEW]
+severity = "medium"
+points = 20
+active = true
+title = "Selected without an interview"
+explanation = "Real hiring almost always includes an application and an interview or test."
+
+[rules.EARLY_ID_DOCS]
+severity = "medium"
+points = 20
+active = true
+title = "Asks for ID or bank documents early"
+explanation = "Aadhaar, PAN and bank details are normally collected at joining, after a verified offer, not before."
+
+[rules.UNREAL_PAY]
+severity = "low"
+points = 8
+active = true
+title = "Pay is unusually high for the work"
+explanation = "Very high pay for simple or part-time work is a common lure."
+
+[rules.PRESSURE]
+severity = "low"
+points = 8
+active = true
+title = "Pushes you to act very quickly"
+explanation = "Very short deadlines or threats of losing the offer are used to stop you checking."
+
+[rules.CHAT_ONLY]
+severity = "low"
+points = 8
+active = true
+title = "Hiring happens only on WhatsApp or Telegram"
+explanation = "Some small companies use chat apps, but a process that runs only on chat is harder to verify."
+
+[unreal_pay]
+# Pay at or above these amounts (in rupees) counts as unusually high.
+per_hour = 500
+per_day = 1500
+per_week = 10000
+# Monthly pay only counts when the work is described as simple or part time.
+per_month_low_effort = 40000
