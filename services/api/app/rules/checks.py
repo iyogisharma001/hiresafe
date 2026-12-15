@@ -1,0 +1,434 @@
+"""The M1 rules. Each rule is one function that returns the evidence it found (empty = not fired).
+
+Rules read the masked offer text directly, so they work even when the LLM fails. Patterns cover
+English, Hindi and Hinglish. Every piece of evidence is an exact slice of the masked text.
+"""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from app.extraction.entities import EMAIL_RE, Entity, find_amounts, is_free_email_domain
+from app.llm.schemas import Extraction
+from app.rules.config import UnrealPayLimits
+from app.rules.text import (
+    Span,
+    is_warning,
+    negated_around,
+    split_clauses,
+    split_sentences,
+    split_units,
+    words_between,
+)
+
+
+@dataclass
+class Context:
+    text: str
+    entities: list[Entity]
+    extraction: Extraction | None
+    unreal_pay: UnrealPayLimits
+    sentences: list[Span] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.sentences = split_sentences(self.text)
+
+
+RuleCheck = Callable[[Context], list[Span]]
+
+
+def _rx(pattern: str) -> re.Pattern[str]:
+    return re.compile(pattern, re.IGNORECASE)
+
+
+def _active_verbs(clause: Span, verb: re.Pattern[str]) -> list[re.Match[str]]:
+    """Verb matches in the clause that are not negated by the words right around them."""
+    return [
+        m for m in verb.finditer(clause.text) if not negated_around(clause.text, m.start(), m.end())
+    ]
+
+
+def _noun_verb_check(
+    ctx: Context,
+    noun: re.Pattern[str],
+    verb: re.Pattern[str],
+    *,
+    skip_clause: Callable[[str], bool] | None = None,
+) -> list[Span]:
+    """Fire when a clause names the thing (noun) and the sentence asks for it (verb).
+
+    Negation counts only when it sits next to the verb ("never share", "mat bhejo"), so words
+    like "if", "free" or "salary" elsewhere in the clause do not cancel a request. Sentences
+    that warn about scams ("If anyone asks for your OTP, report it") never fire.
+    """
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        if is_warning(sentence.text):
+            continue
+        clauses = split_clauses(sentence)
+        for clause in clauses:
+            if not noun.search(clause.text):
+                continue
+            if skip_clause and skip_clause(clause.text):
+                continue
+            if verb.search(clause.text):
+                if _active_verbs(clause, verb):
+                    hits.append(clause)
+                    continue
+                # The request here is negated ("Never share your OTP with strangers"), but a
+                # later clause may ask for the same thing by pronoun ("but send it to our HR").
+                for other in clauses:
+                    if (
+                        other.start > clause.start
+                        and _PRONOUN.search(other.text)
+                        and _active_verbs(other, verb)
+                    ):
+                        hits.append(other)
+                        break
+            elif any(_active_verbs(other, verb) for other in clauses if other is not clause):
+                hits.append(clause)
+    return hits
+
+
+_PRONOUN = re.compile(r"(?i)\b(?:it|them|this|that|ise|use|unhe)\b|इसे|उसे|वह")
+
+
+# --- PAY_BEFORE_JOIN -----------------------------------------------------------------------
+# Decide who pays whom. The candidate is the payer when a unit (a clause split only at strong
+# breaks, so "Registration fee: Rs 999 only" stays together) has one of:
+#   A) a fee word next to an amount: "registration fee of Rs 1,500", "Rs 2,000 deposit",
+#   B) an instruction to pay next to an amount: "Pay Rs 200", "999 rupay bhejo", "भुगतान करें",
+#   C) "payment of <amount>" after an instruction: "Complete the payment of Rs 1,499",
+#   D) an obligation after an amount: "Rs 2,000 must be paid", "Rs 2,000 dene honge", "lagenge".
+# It does not count when the employer is the payer ("We are happy to pay Rs 20,000", "The
+# company will deposit Rs 15,000"), when the fee itself is negated ("no fee"), or in a warning.
+# Salary, earning, free, reimbursed or "if" elsewhere in the unit do not cancel a payment.
+
+_FEE_WORD = _rx(
+    r"\b(?:fees?|charges?|deposit|security amount|refundable amount|registration amount|"
+    r"joining amount)\b|शुल्क|फीस|जमा राशि|चार्ज"
+)
+# Costs the employer usually reimburses; a charge for these is not a hiring fee.
+_EXPENSE = _rx(
+    r"\b(?:travel|relocation|accommodation|hotel|food|meal|commute|conveyance|internet|mobile|phone)"
+    r"\s+(?:\w+\s+)?$|यात्रा\s+$"
+)
+# "deposit" used as a verb ("will deposit Rs 15,000", "deposit karegi") is not a fee.
+_DEPOSIT_AS_VERB_BEFORE = _rx(r"\b(?:will|shall|would|can|to|we|they|company)\s+$")
+_DEPOSIT_AS_VERB_AFTER = _rx(
+    r"^\s+(?:your|in|into|it|the salary|the stipend|karegi|karega|karenge|kar|kiya|ki jayegi"
+    r"|hoga|hogi)\b"
+)
+# Not followed by another Devanagari letter. The danda (U+0964, U+0965) may follow.
+_HINDI_END = r"(?![\u0900-\u0963\u0966-\u097F])"
+_PAY_VERB_EN = _rx(r"\b(?:pay|deposit|transfer|send|purchase|buy|remit)\b")
+_PAY_VERB_HI = _rx(
+    r"\b(?:pay|payment|bhugtan|transfer)\s+(?:karo|karein|karna|kijiye|kare|kar do|kar dijiye)\b"
+    r"|\b(?:bharo|bharein|bharna|bhar do|bhariye|bhejo|bhejein|bhej do|bhejna|bhejiye)\b"
+    r"|\bjama\s+(?:karo|karein|karna|kijiye|kare|kar do|karne)\b"
+    rf"|(?:भुगतान|जमा|ट्रांसफर)\s+(?:करें|करना|कीजिए|करो|कर दें|करने){_HINDI_END}"
+    rf"|(?:भरें|भरना|भरिए|भेजें|भेजो|भेजिए){_HINDI_END}"
+)
+_INSTRUCTION_BEFORE = _rx(
+    r"(?:^|\b(?:please|kindly|must|to|and|but|so|or|then|now|just|first|simply|also)\s+)$"
+    r"|\byou\s+(?:must|need to|have to|should|will have to|are required to)\s+$"
+)
+# C: "payment of <amount>" counts only after an instruction to the candidate.
+_PAYMENT_OF = _rx(
+    r"\b(?:complete|make|do|clear|submit|finish|process|initiate)\s+(?:the\s+|a\s+|your\s+)?"
+    r"(?:\w+\s+)?payment\s+of\b"
+    r"|\bpayment\s+(?:complete|puri|poori|done|clear)\s+(?:karo|karein|kijiye|kar do|kare)\b"
+    rf"|भुगतान\s+(?:पूरा|पूर्ण)\s+(?:करें|करो|कीजिए|कर दें){_HINDI_END}"
+)
+# D: an obligation right after the amount.
+_MUST_BE_PAID = _rx(
+    r"^\s*(?:\w+\s+)?(?:must|has to|have to|needs to|need to|is to|are to|should) be paid\b"
+    r"|^\s*(?:is|are) (?:payable|to be paid)\b"
+    r"|^\s*(?:\w+\s+)?(?:dene|dena|bharne|bharna|jama karne|jama karna)"
+    r" (?:honge|hoga|padenge|padega)\b"
+    r"|^\s*(?:\w+\s+)?(?:lagega|lagenge|lagegi|lagta hai|lagte hain)\b"
+    rf"|^\s*(?:\S+\s+)?(?:देने|देना|भरने|भरना|जमा करने|जमा करना) (?:होंगे|होगा|पड़ेंगे|पड़ेगा){_HINDI_END}"
+    rf"|^\s*(?:\S+\s+)?(?:लगेंगे|लगेगा|लगेगी){_HINDI_END}"
+)
+# Who is talking about paying: the employer ("we", "the company") or the candidate ("you").
+_EMPLOYER_SUBJECT = _rx(
+    r"\b(?:we|the company|company|employer|our company|our team|organisation|organization|hum)\b"
+    r"|कंपनी|(?:^|\s)हम(?:\s|$)"
+)
+_CANDIDATE_SUBJECT = _rx(r"\b(?:you|candidates?|aap|aapko)\b|आप|आपको")
+_EMPLOYER_PAY_VERB = _rx(
+    r"\b(?:pay|deposit|credit|transfer|give|send)\b|\b(?:denge|karegi|karega|karenge)\b"
+    r"|करेगी|करेंगे|करेगा|देंगे"
+)
+_MAX_WORDS_APART = 6
+
+
+@dataclass(frozen=True)
+class _Money:
+    start: int
+    end: int
+
+
+def _money_spans(text: str) -> list[_Money]:
+    spans = [_Money(a.start, a.end) for a in find_amounts(text)]
+    spans += [_Money(m.start(), m.end()) for m in re.finditer(r"\[upi\]@\w+", text)]
+    return spans
+
+
+def _near(a_start: int, a_end: int, b: _Money, text: str) -> bool:
+    if a_end <= b.start:
+        return words_between(text, a_end, b.start) <= _MAX_WORDS_APART
+    return words_between(text, b.end, a_start) <= _MAX_WORDS_APART
+
+
+def _employer_pays(text: str) -> bool:
+    """True when the employer is the subject paying ("We are happy to pay", "Company ... karegi").
+
+    The last subject named wins, so "We need you to pay Rs 500" is still the candidate paying.
+    """
+    employer = [m.start() for m in _EMPLOYER_SUBJECT.finditer(text)]
+    if not employer or not _EMPLOYER_PAY_VERB.search(text):
+        return False
+    candidate = [m.start() for m in _CANDIDATE_SUBJECT.finditer(text)]
+    # "aapke bank account me" names the candidate as receiver, not as subject.
+    candidate = [c for c in candidate if not re.match(r"(?i)aapke|आपके|your", text[c:])]
+    return max(employer) > max(candidate, default=-1)
+
+
+def _asks_candidate(text: str, m: re.Match[str]) -> bool:
+    """English pay verbs count only as instructions: "Pay Rs 200", "please pay", "you must pay"."""
+    if re.match(r"\s+(?:you|to you)\b", text[m.end() :], re.IGNORECASE):
+        return False
+    return bool(_INSTRUCTION_BEFORE.search(text[: m.start()]))
+
+
+def _is_fee_word(text: str, m: re.Match[str]) -> bool:
+    if _EXPENSE.search(text[: m.start()]):
+        return False
+    deposit_as_verb = m.group(0).lower() == "deposit" and bool(
+        _DEPOSIT_AS_VERB_BEFORE.search(text[: m.start()])
+        or _DEPOSIT_AS_VERB_AFTER.search(text[m.end() :])
+    )
+    return not deposit_as_verb
+
+
+def payment_mentions(text: str) -> list[tuple[int, int]]:
+    """Spans in one unit where the candidate is asked to pay money."""
+    if _employer_pays(text):
+        return []
+    money = _money_spans(text)
+    found: list[tuple[int, int]] = []
+    triggers = [m for m in _FEE_WORD.finditer(text) if _is_fee_word(text, m)]
+    triggers += [m for m in _PAY_VERB_EN.finditer(text) if _asks_candidate(text, m)]
+    triggers += list(_PAY_VERB_HI.finditer(text))
+    triggers += list(_PAYMENT_OF.finditer(text))
+    for trigger in triggers:
+        for amount in money:
+            if _near(trigger.start(), trigger.end(), amount, text):
+                found.append((min(trigger.start(), amount.start), max(trigger.end(), amount.end)))
+    for amount in money:
+        if _MUST_BE_PAID.search(text[amount.end :]):
+            found.append((amount.start, amount.end))
+    return [(a, b) for a, b in found if not negated_around(text, a, b)]
+
+
+def pay_before_join(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        if is_warning(sentence.text):
+            continue
+        for unit in split_units(sentence):
+            if payment_mentions(unit.text):
+                hits.append(unit)
+    return hits
+
+
+# --- ASKS_SECRET ---------------------------------------------------------------------------
+
+_SECRET = _rx(
+    r"\b(?:otp|one[- ]time password|cvv|upi pin|mpin|atm pin|passwords?|passcode)\b"
+    r"|(?<!\[)\bpin\b(?!\s?-?code|\])|पासवर्ड|ओटीपी|पिन(?! कोड)"
+)
+_SHARE_VERB = _rx(
+    r"\b(?:share|send|tell|give|provide|forward|bhejo|bhej do|bhejein|batao|bataiye|bataye|btao|"
+    r"de do|dijiye|reply with)\b|भेजें|भेजो|भेज दें|बताएं|बताओ|बताइए|दें|साझा कर"
+)
+
+
+def asks_secret(ctx: Context) -> list[Span]:
+    return _noun_verb_check(ctx, _SECRET, _SHARE_VERB)
+
+
+# --- FREE_EMAIL ----------------------------------------------------------------------------
+
+COMPANY_RE = re.compile(
+    r"\b(?:[A-Z][\w&.]*\s+){0,3}(?:&\s+)?[A-Z][\w&.]*\s+"
+    r"(?:Pvt\.?\s+Ltd\.?|Private Limited|Ltd\.?|Limited|LLP|Inc\.?|Technologies|Solutions|Labs|"
+    r"Services|Systems|Software|Analytics|Infotech|Studios?|Robotics|Foods|Logistics|Edtech|Co\.|"
+    r"Consultancy|Textiles|Enterprises|Industries|Group|Corporation|Corp\.?)"
+    r"|\b(?:company|organisation|organization)\s*[:\-]\s*[A-Z][\w&.]+"
+    r"|\b(?:at|with|from|join)\s+(?!The\b|Our\b|Your\b|Data\b|Home\b)[A-Z][a-z]+[A-Z]\w+"
+)
+
+
+def free_email(ctx: Context) -> list[Span]:
+    free = [m for m in EMAIL_RE.finditer(ctx.text) if is_free_email_domain(m.group("domain"))]
+    if not free:
+        return []
+    names_company = (ctx.extraction is not None and ctx.extraction.company is not None) or bool(
+        COMPANY_RE.search(ctx.text)
+    )
+    if not names_company:
+        return []
+    return [Span(m.group(0), m.start(), m.end()) for m in free]
+
+
+# --- NO_INTERVIEW --------------------------------------------------------------------------
+
+_NO_INTERVIEW = _rx(
+    r"\bwithout (?:any |an )?interview|\bno interview(?! fee)|\binterview (?:is )?not (?:required"
+    r"|needed)"
+    r"|\bno need (?:for|of) (?:an |any )?interview|\bdirect(?:ly)? (?:selected|selection|joining"
+    r"|hiring)"
+    r"|\bselected without (?:applying|application)|\bwithout (?:any )?(?:application|applying)"
+    r"|\bbina (?:kisi )?interview|\binterview ki (?:koi )?(?:zarurat|jarurat|zaroorat) nahi"
+    r"|\binterview nahi hoga|बिना (?:किसी )?(?:इंटरव्यू|साक्षात्कार)|(?:इंटरव्यू"
+    r"|साक्षात्कार) की (?:कोई )?(?:जरूरत|ज़रूरत) नहीं"
+    r"|सीधा चयन"
+    # "You don't need to attend any interview", "interview dene ki zarurat nahi": the negation is
+    # part of the signal here, so it sits inside the pattern.
+    r"|\b(?:don't|do not|won't|will not)\s+(?:need|have)\s+to\s+(?:attend|give|face|clear|take"
+    r"|appear (?:for|in))\s+(?:any |an |the )?interview"
+    r"|\bno need to (?:attend|give|face|clear|take|appear (?:for|in)) (?:any |an |the )?interview"
+    r"|\binterview (?:dene|dena|attend karne) ki (?:koi )?(?:zarurat|jarurat|zaroorat) nahi"
+    r"|(?:इंटरव्यू|साक्षात्कार) (?:देने|में शामिल होने) की (?:कोई )?(?:जरूरत|ज़रूरत|ज़रूरत) नहीं"
+)
+
+
+def no_interview(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        if is_warning(sentence.text):
+            continue
+        for clause in split_clauses(sentence):
+            for m in _NO_INTERVIEW.finditer(clause.text):
+                # "We never select anyone without an interview"; Hindi and Hinglish negate at
+                # the end: "bina interview ke selection nahi hota".
+                if negated_around(clause.text, m.start(), m.end(), hindi_after_words=8):
+                    continue
+                hits.append(sentence)
+                break
+            if hits and hits[-1] is sentence:
+                break
+    return hits
+
+
+# --- EARLY_ID_DOCS -------------------------------------------------------------------------
+
+_ID_DOC = _rx(
+    r"\b(?:aadhaa?r|pan card|pan number|pan\b|bank (?:account|details|passbook|statement)|passbook|"
+    r"cancelled cheque|ifsc|account number)|\[(?:pan|aadhaar|account)\]|आधार|पैन|बैंक|पासबुक"
+)
+_SUBMIT_VERB = _rx(
+    r"\b(?:send|share|provide|submit|upload|mail|email|forward|bhejo|bhejein|bhej do|de do"
+    r"|dijiye)\b"
+    r"|भेजें|भेजो|भेज दें|दें|साझा कर|अपलोड"
+)
+_LATER_STAGE = _rx(
+    r"\bon (?:the )?joining day|\bat (?:the time of )?joining|\bduring onboarding"
+    r"|\bon your first day"
+    r"|\bafter (?:you )?(?:accept|joining|join)|\bjoining ke din|\bwill be collected"
+    r"|जॉइनिंग के दिन|ज्वाइनिंग के दिन"
+)
+
+
+def early_id_docs(ctx: Context) -> list[Span]:
+    return _noun_verb_check(
+        ctx, _ID_DOC, _SUBMIT_VERB, skip_clause=lambda t: bool(_LATER_STAGE.search(t))
+    )
+
+
+# --- UNREAL_PAY ----------------------------------------------------------------------------
+
+_LOW_EFFORT = _rx(
+    r"data entry|typing|part[- ]time|work from home|ghar baithe|like (?:youtube )?videos|liking|"
+    r"\b[1-3] (?:hours?|ghante)|no experience|घर से|घर बैठे|डेटा एंट्री"
+)
+
+
+def unreal_pay(ctx: Context) -> list[Span]:
+    limits = ctx.unreal_pay
+    low_effort = bool(_LOW_EFFORT.search(ctx.text))
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        fees = [
+            m for c in split_units(sentence) for m in _offset(payment_mentions(c.text), c, sentence)
+        ]
+        for amount in find_amounts(sentence.text):
+            if any(a <= amount.start < b for a, b in fees):
+                continue  # this amount is a fee the candidate pays, not pay
+            value = amount.value or 0
+            too_high = (
+                (amount.period == "hour" and value >= limits.per_hour)
+                or (amount.period == "day" and value >= limits.per_day)
+                or (amount.period == "week" and value >= limits.per_week)
+                or (
+                    amount.period == "month" and low_effort and value >= limits.per_month_low_effort
+                )
+            )
+            if too_high:
+                hits.append(sentence)
+                break
+    return hits
+
+
+def _offset(spans: list[tuple[int, int]], clause: Span, sentence: Span) -> list[tuple[int, int]]:
+    shift = clause.start - sentence.start
+    return [(a + shift, b + shift) for a, b in spans]
+
+
+# --- PRESSURE ------------------------------------------------------------------------------
+
+_PRESSURE = _rx(
+    r"\bwithin (?:\d{1,2}|one|two|a few) (?:hours?|hrs?|minutes?|mins?)\b|\bwithin (?:a|one) day\b"
+    r"|\b(?:by|before) (?:tonight|today|end of (?:the )?day|eod)\b|\btoday itself\b|\bimmediately\b"
+    r"|\bright now\b|\basap\b|\blast chance\b|\boffer (?:will )?(?:expire|lapse|be cancell?ed"
+    r"|be withdrawn)"
+    r"|\b(?:seat|slot|offer|selection) will be (?:cancell?ed|given to|lost)|\blimited (?:seats"
+    r"|slots)\b"
+    r"|\burgent(?:ly)?\b|\bhurry\b|\bvalid (?:only )?for (?:\d{1,2}|24|48) hours\b"
+    r"|\bregister today\b"
+    r"|\bjoin today\b|\baaj hi\b|\baaj raat\b|\bkal tak\b|\bturant\b|\bjaldi\b|\bwarna\b"
+    r"|\bseat (?:cancel|chali)|आज ही|तुरंत|नहीं तो|रद्द हो जाएगा|जल्दी|घंटे के (?:अंदर|भीतर)"
+)
+_NO_RUSH = _rx(r"\bno rush\b|\btake your time\b|\bno deadline\b|कोई जल्दी नहीं")
+
+
+def pressure(ctx: Context) -> list[Span]:
+    return [s for s in ctx.sentences if _PRESSURE.search(s.text) and not _NO_RUSH.search(s.text)]
+
+
+# --- CHAT_ONLY -----------------------------------------------------------------------------
+
+_APP = r"(?:whats\s?app|telegram|व्हाट्सएप|व्हाट्सऐप|टेलीग्राम)"
+_ONLY = r"(?:only|sirf|keval|kewal|bas|just|केवल|सिर्फ)"
+_CHAT_ONLY = _rx(
+    rf"{_APP}\W+(?:\w+\W+){{0,3}}?{_ONLY}\b|{_ONLY}\W+(?:\w+\W+){{0,3}}?{_APP}"
+    rf"|interview (?:will be )?(?:on|via|over|through) {_APP}|{_APP} (?:pe|par|pr|on) interview"
+)
+
+
+def chat_only(ctx: Context) -> list[Span]:
+    return [s for s in ctx.sentences if _CHAT_ONLY.search(s.text)]
+
+
+RULE_CHECKS: dict[str, RuleCheck] = {
+    "PAY_BEFORE_JOIN": pay_before_join,
+    "ASKS_SECRET": asks_secret,
+    "FREE_EMAIL": free_email,
+    "NO_INTERVIEW": no_interview,
+    "EARLY_ID_DOCS": early_id_docs,
+    "UNREAL_PAY": unreal_pay,
+    "PRESSURE": pressure,
+    "CHAT_ONLY": chat_only,
+}

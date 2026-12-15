@@ -15,6 +15,8 @@ powershell -ExecutionPolicy Bypass -File scripts\check.ps1   # every check (need
 
 API only (from `services/api`): `.\.venv\Scripts\python -m pytest`, `... -m ruff check .`, `... -m mypy`.
 New migration: `.\.venv\Scripts\alembic revision -m "msg" --head hiresafe@head`, then `alembic upgrade heads`.
+Evals: `.\.venv\Scripts\python -m scripts.run_evals` (from `services/api`). Smoke test with the stack up:
+`py -3.12 scripts\smoke_check.py` (repo root). Never tune rules on `heldout` examples.
 After changing API routes: `.\.venv\Scripts\python -m scripts.export_openapi`, then in `apps/web`: `npm run gen:api`.
 Always use Python 3.12 (`py -3.12`). URLs: web http://localhost:3000, API http://localhost:8000, Postgres localhost:5435.
 

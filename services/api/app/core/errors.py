@@ -28,6 +28,16 @@ def error_response(request: Request, status: int, code: str, message: str) -> JS
     )
 
 
+class ApiError(Exception):
+    """Raise from a route to return a specific error code and friendly message."""
+
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(code)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
 class RequestIdMiddleware(BaseHTTPMiddleware):
     """Gives every request a random ID, returned in the X-Request-ID header."""
 
@@ -36,7 +46,16 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         request.state.request_id = uuid.uuid4().hex
         response = await call_next(request)
         response.headers[REQUEST_ID_HEADER] = request.state.request_id
+        # Basic secure headers. The API serves JSON only.
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Frame-Options", "DENY")
         return response
+
+
+async def _api_error(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, ApiError)  # noqa: S101
+    return error_response(request, exc.status, exc.code, exc.message)
 
 
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
@@ -60,6 +79,7 @@ async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 
 
 def install_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(Exception, _unexpected_error)

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.session import get_session
 from app.main import create_app
+from tests.conftest import RecordingQueue
 
 
 def test_health_is_ok_and_has_request_id(client: TestClient) -> None:
@@ -33,7 +34,7 @@ def test_ready_returns_503_error_object_when_database_is_down() -> None:
         with factory() as session:
             yield session
 
-    app = create_app()
+    app = create_app(job_queue=RecordingQueue())
     app.dependency_overrides[get_session] = broken_session
     with TestClient(app) as test_client:
         response = test_client.get("/ready")

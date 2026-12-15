@@ -4,7 +4,8 @@ HireSafe helps Indian students check whether a job or internship offer shows com
 Paste a message or upload an offer letter, and get a risk level, the lines that caused concern, what was
 checked, and what to do next.
 
-> Status: **M0 scaffold.** The checker itself is not built yet. See `docs/SPEC.md` for the plan.
+> Status: **M1 text checker.** Paste text and get a report. The AI reading step uses a built-in fake reader
+> until a real provider is chosen, and website and domain checks arrive in M2. See `docs/SPEC.md`.
 
 ## Run it (Windows, PowerShell)
 
@@ -30,6 +31,14 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 docker compose up -d db
 powershell -ExecutionPolicy Bypass -File scripts\check.ps1
 ```
+
+With the full stack running, send one offer through the worker:
+
+```powershell
+py -3.12 scripts\smoke_check.py
+```
+
+Evaluation (rules only, synthetic data): see `evals/README.md` and `evals/results/latest.md`.
 
 ## Layout
 
