@@ -821,18 +821,41 @@ def leaving_early_penalty(text: str) -> bool:
     return bool(_LEAVE_EARLY.search(text) and _LEAVE_COST.search(text))
 
 
+_DURATION_OR_AMOUNT = _rx(r"\d|\b(?:years?|months?|saal|mahine)\b|साल|महीने")
+_TICKED = re.compile("[\u2611\u2612\u2713\u2714\u2705]")
+
+
+def _bond_value_given(value: str) -> bool:
+    """A same-line value: "2 years - 300000" counts; "No", or boxes nobody ticked, do not."""
+    if not value or _NO_VALUE.match(value):
+        return False
+    return not ("\u2610" in value and not _TICKED.search(value))
+
+
 def bond_or_penalty(ctx: Context) -> list[Span]:
     hits: list[Span] = []
-    for sentence in ctx.sentences:
+    sentences = ctx.sentences
+    for i, sentence in enumerate(sentences):
         t = sentence.text
         if is_warning(t):
             continue
         label = _BOND_LABEL.match(t)
         if label is not None:
-            # A heading alone ("Service Bond") says nothing; a value of "No" means no bond.
+            # A heading alone ("Service Bond") says nothing unless the next line gives a
+            # duration or an amount; a value of "No" means no bond.
             value = (label.group("value") or "").strip()
-            if value and not _NO_VALUE.match(value):
-                hits.append(sentence)
+            if value:
+                if _bond_value_given(value):
+                    hits.append(sentence)
+            elif i + 1 < len(sentences):
+                nxt = sentences[i + 1]
+                if (
+                    "\n" in ctx.text[sentence.end : nxt.start]
+                    and _BOND_LABEL.match(nxt.text) is None
+                    and _DURATION_OR_AMOUNT.search(nxt.text)
+                    and not _NO_VALUE.match(nxt.text.strip())
+                ):
+                    hits.append(Span(ctx.text[sentence.start : nxt.end], sentence.start, nxt.end))
             continue
         if leaving_early_penalty(t) or any(
             not negated_around(t, m.start(), m.end(), hindi_after_words=3)
