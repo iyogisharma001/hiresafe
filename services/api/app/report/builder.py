@@ -34,6 +34,8 @@ _HEADLINES = {
     "CHAT_ONLY": "runs hiring only on WhatsApp or Telegram",
     "POSSIBLE_PAYMENT": "may ask you to pay; check the highlighted line",
     "FEE_MENTIONED": "charges a fee but doesn't say how much",
+    "TASK_EARNING": "pays per like, review, rating or task",
+    "BUY_EQUIPMENT": "asks you to buy equipment from a seller they choose",
 }
 
 FEE_NOTE = "This message doesn't say whether there's a fee. Ask before you register."

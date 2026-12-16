@@ -203,3 +203,20 @@ Small decisions made while building, with the reason. Newest last.
     deposit, शुल्क, फीस, "program/course cost"), a free-of-charge statement ("free of cost", "no cost", "is free",
     "bilkul free", निःशुल्क, "मुफ्त है"), a payment request, or a FEE_MENTIONED pattern. "Feel free", "free time",
     "free food", "paid internship" and a stipend "payment" (भुगतान) no longer hide the note.
+
+## Common scam types (2026-12-16)
+
+60. **ASKS_SECRET covers typed secrets.** "Enter / fill in / type / submit" an OTP, PIN, CVV or password counts when
+    the sentence points to their form, link or page, or to a purpose such as confirming, verifying or receiving a
+    stipend, and does not mention logging in. "Enter the OTP to log in to our portal" does not fire. A UPI ID or bank
+    details alone are not secrets: UPI ID joined EARLY_ID_DOCS, and "fill in" / "enter" / "भरें" now count as
+    submitting a document there.
+61. **TASK_EARNING and BUY_EQUIPMENT (both Critical, 100).** TASK_EARNING needs a task activity (liking posts,
+    writing reviews, rating products, subscribing, following) plus pay per task or daily pay, or a prepay word with
+    "unlock / activate / upgrade" and a task word. Monthly stipends for social media, content or app-testing work do
+    not fire. BUY_EQUIPMENT needs a buy verb, equipment and a source the sender chooses (their vendor, store, link);
+    it fires even with no amount and a refund promise, and never when the company ships or provides the equipment or
+    the student uses their own. NO_INTERVIEW also covers "no technical round".
+62. **"top up" left out of the prepay words.** It appears in held-out example `pay-h02`, which the author wrote and
+    had seen. With it, that example would have moved to High; without it, it stays "Not enough information". Add
+    "top up" only with a new tuning example.
