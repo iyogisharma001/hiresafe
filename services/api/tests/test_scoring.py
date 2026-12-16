@@ -25,6 +25,7 @@ def test_ruleset_points_match_the_spec() -> None:
         "FEE_MENTIONED": 20,
         "TASK_EARNING": 100,
         "BUY_EQUIPMENT": 100,
+        "BOND_OR_PENALTY": 0,
     }
     assert load_ruleset().high_points == 60
     assert load_ruleset().medium_points == 20
