@@ -236,3 +236,29 @@ Small decisions made while building, with the reason. Newest last.
     (`tests/test_genuine_job_lines.py`): automation scripts that "enter … CVV" on a checkout page (ASKS_SECRET: the
     actor check doesn't treat scripts or tests as the actor) and "the company pays the registration fee" next to a
     stipend amount (PAY_BEFORE_JOIN: the employer-pays check doesn't recognise "pays"). Not fixed yet.
+66. **Students get rules-only reports while `LLM_PROVIDER=fake`.** The fake reader made 12 false POSSIBLE_PAYMENT
+    findings on the private campus postings, reading "fixed pay", "variable pay" and "insurance cover" as the
+    candidate paying. The worker now skips the LLM step when the provider is the fake; tests and evaluations still
+    use it. These reports say "Rules only." and are not marked partial.
+67. **Pay words are never the candidate paying, checked in code.** A candidate-pays claim is rejected when its reason
+    is a pay word, when a pay word sits next to the amount, or when one appears earlier in the same clause with no
+    fee word after it ("Fixed pay for the first 6 months: 20,000 INR", "Insurance (family floater) cover of INR 3
+    lakhs"). A real LLM making the fake's mistake is dropped the same way.
+68. **BOND_OR_PENALTY is an information note with 0 points (severity "info").** Bonds are common in genuine campus
+    offers, so they are not a warning sign. Information notes are kept apart from the warning signs, never change the
+    level, points or summary, and appear under "Good to know" on the report page.
+69. **Bond wording from the campus set, written as synthetic tests first.** A "Bond or Service Contract" field counts
+    only with a value: a duration or amount on the same line or the next line. "No", a heading alone, or checkboxes
+    nobody ticked do not count. "Service agreement", a recoverable joining bonus, and payment for resigning or
+    terminating service early also count; "bond markets" does not.
+70. **A penalty for leaving early is BOND_OR_PENALTY, not a payment rule.** PAY_BEFORE_JOIN skips sentences that
+    tie a payment to resigning, leaving or terminating service within a period, and POSSIBLE_PAYMENT ignores claims
+    in them. This changed PAY_BEFORE_JOIN for those sentences only: before, Hinglish and Hindi versions gave High.
+71. **Campus postings stay private, with labels that don't claim more than we know.** 213 postings shared by a
+    placement cell are labelled `campus_posting` (not independently verified), split 173 tuning and 40 held-out by
+    group. They live only in the git-ignored `evals/data/private/`. Their results are reported by ID only. The three
+    rule changes that went beyond the owner's sentences came from tuning postings (`campus-077`, `083`, `136`: value
+    on the next line; `campus-208`: unticked checkboxes; `campus-180`: terminating service early). While reviewing
+    which lines gave a note, I also saw bond lines from four held-out postings (`campus-031`, `053`, `112`, `145`);
+    no rule was changed because of them, but the held-out bond result is not fully blind. One known miss remains: a
+    bond described only in prose, with no duration or amount (`campus-133`, tuning).
