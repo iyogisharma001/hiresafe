@@ -244,7 +244,7 @@ export interface components {
              * Severity
              * @enum {string}
              */
-            severity: "critical" | "high" | "medium" | "low";
+            severity: "critical" | "high" | "medium" | "low" | "info";
             /** Title */
             title: string;
         };
@@ -268,6 +268,11 @@ export interface components {
             fee_note?: string | null;
             /** Follow Up Note */
             follow_up_note?: string | null;
+            /**
+             * Info Notes
+             * @default []
+             */
+            info_notes: components["schemas"]["Reason"][];
             /**
              * Language
              * @enum {string}
