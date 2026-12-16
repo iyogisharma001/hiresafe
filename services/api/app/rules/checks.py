@@ -509,15 +509,33 @@ _PROGRAM = _rx(
     r"placement)\s+(?:(?:&|and)\s+\w+\s+)?(?:program(?:me)?|initiative|course|drive)\b"
     r"|\b(?:this|the|our)\s+program(?:me)?\b|(?:प्रशिक्षण|इंटर्नशिप)\s+कार्यक्रम"
 )
-_ANY_FEE_INFO = _rx(
-    r"\b(?:fees?|charges?|cost|costs|price|paid|payment|pay|free|scholarship|discount|deposit)\b"
-    r"|शुल्क|फीस|भुगतान|मुफ्त|निःशुल्क"
+# Only real statements about a fee the student pays count as fee information. "Feel free",
+# "free time", "paid internship" or a stipend "payment" say nothing about such a fee.
+_FEE_NOUN_INFO = _rx(
+    r"\b(?:fees?|charges?|tuition|deposit)\b"
+    r"|\b(?:program(?:me)?|course|training|internship|enrol(?:l)?ment|registration)\s+(?:cost|price)\b"
+    r"|शुल्क|फीस"
+)
+_FREE_OF_CHARGE = _rx(
+    r"\bfree of (?:cost|charge)\b|\b(?:at\s+)?no (?:cost|charge)\b"
+    r"|\b(?:is|are|it's|its|completely|totally|absolutely|entirely|bilkul)\s+free\b"
+    r"(?!\s+(?:time|food|lunch|meals?|wi-?fi|snacks|parking|transport|of\s+mind))"
+    r"|\bfree hai\b|\bfree\s+(?:program(?:me)?|course|training|internship)\b"
+    r"|निःशुल्क|नि:शुल्क|मुफ्त\s+(?:है|हैं)"
 )
 
 
 def program_without_fee_info(text: str) -> bool:
-    """A training or internship program that says nothing at all about fees."""
-    return bool(_PROGRAM.search(text)) and not _ANY_FEE_INFO.search(text)
+    """A training or internship program that says nothing about a fee the student pays."""
+    if not _PROGRAM.search(text):
+        return False
+    says_something = (
+        _FEE_NOUN_INFO.search(text)
+        or _FREE_OF_CHARGE.search(text)
+        or has_payment_request(text)
+        or any(_FEE_NO_AMOUNT.finditer(text))
+    )
+    return not says_something
 
 
 # --- CHAT_ONLY -----------------------------------------------------------------------------
