@@ -43,7 +43,8 @@ def analyze(
     )
     hits = run_rules(masked_text, entities, outcome.extraction, ruleset)
     # No positive verifications exist before M2 (official-site lookup).
-    result = score([h.rule_id for h in hits], ruleset, positive_verifications=0)
+    scored = [h.rule_id for h in hits if ruleset.rules[h.rule_id].severity != "info"]
+    result = score(scored, ruleset, positive_verifications=0)
     report = build_report(
         masked_text=masked_text,
         language=detect_language(masked_text),

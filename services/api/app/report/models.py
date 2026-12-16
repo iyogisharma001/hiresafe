@@ -66,6 +66,8 @@ class Report(BaseModel):
     # test_reader_and_rules: facts were read by the built-in fake reader, not a real AI model.
     analysis_mode: Literal["ai_and_rules", "test_reader_and_rules", "rules_only"]
     reasons: list[Reason]
+    # Information notes (0 points), e.g. a bond. They never change the level or summary.
+    info_notes: list[Reason] = []
     checked: list[str]
     could_not_verify: list[NotVerified]
     next_steps: list[str]
