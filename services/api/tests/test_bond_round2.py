@@ -122,3 +122,31 @@ def test_leaving_early_penalty_is_a_bond_note_not_a_payment(text: str, amount: i
     assert not {"POSSIBLE_PAYMENT", "PAY_BEFORE_JOIN"} & rules(report)
     assert "BOND_OR_PENALTY" in {n.rule_id for n in report.info_notes}
     assert report.points == 0
+
+
+# --- A bond heading with its value on the next line; unticked checkboxes ----------------------
+
+NEXT_LINE_BOND = [
+    "Bond or Service Contract Details\n3 years - 5,00,000\nSalary Details",
+    "Bond or Service Contract Details\n24 months",
+    "Bond or Service Contract Details\nINR 40K for 2 years",
+    "Bond ya Service Contract Details\n2 saal - 3,00,000",
+    "बॉन्ड या सेवा अनुबंध विवरण\n2 साल - 3,00,000",
+]
+
+NEXT_LINE_NO_BOND = [
+    "Bond or Service Contract Details\nSalary Details (per annum)",
+    "Bond or Service Contract: No \u2610 Yes \u2610\n(If Yes, provide details):",
+    "Bond ya Service Contract: Nahi \u2610 Haan \u2610",
+    "बॉन्ड या सेवा अनुबंध: नहीं \u2610 हाँ \u2610",
+]
+
+
+@pytest.mark.parametrize("text", NEXT_LINE_BOND)
+def test_bond_value_on_the_next_line_gives_the_note(text: str) -> None:
+    assert "BOND_OR_PENALTY" in notes(text)
+
+
+@pytest.mark.parametrize("text", NEXT_LINE_NO_BOND)
+def test_heading_without_a_value_or_unticked_boxes_give_no_note(text: str) -> None:
+    assert "BOND_OR_PENALTY" not in notes(text)
