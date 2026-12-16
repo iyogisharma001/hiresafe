@@ -199,3 +199,7 @@ Small decisions made while building, with the reason. Newest last.
     fire on an `.edu` sender alone; require the company named to differ from the sender organisation; and accept
     forwarded notices that name a specific company role with an interview step. Both stay Low, so on their own they
     can never move a report above "Not enough information" (two Low signals = 16 < 20).
+59. **Only real fee statements hide the fee note.** Fee information now means a fee word (fee, charges, tuition,
+    deposit, शुल्क, फीस, "program/course cost"), a free-of-charge statement ("free of cost", "no cost", "is free",
+    "bilkul free", निःशुल्क, "मुफ्त है"), a payment request, or a FEE_MENTIONED pattern. "Feel free", "free time",
+    "free food", "paid internship" and a stipend "payment" (भुगतान) no longer hide the note.
