@@ -23,6 +23,8 @@ def test_ruleset_points_match_the_spec() -> None:
         "CHAT_ONLY": 8,
         "POSSIBLE_PAYMENT": 20,
         "FEE_MENTIONED": 20,
+        "TASK_EARNING": 100,
+        "BUY_EQUIPMENT": 100,
     }
     assert load_ruleset().high_points == 60
     assert load_ruleset().medium_points == 20
