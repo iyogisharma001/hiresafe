@@ -269,8 +269,35 @@ _SHARE_VERB = _rx(
 )
 
 
+# Typing a secret into their form or link is the same as sharing it: "enter the OTP in the form
+# below", "fill in your UPI PIN on the payment page". Entering an OTP to log in is normal.
+_ENTER_VERB = _rx(
+    r"\b(?:enter|fill(?:\s+in|\s+up)?|type|submit|input|key\s+in|put)\b"
+    r"|\b(?:fill|type|enter|daalo|dalo|daal do|likho)\s*(?:karo|karein|kijiye|kar do)?\b"
+    r"|दर्ज करें|दर्ज करो|डालें|डालो|भरें|भरो|टाइप करें|लिखें"
+)
+_THEIR_FORM_OR_PURPOSE = _rx(
+    r"\b(?:form|google form|link|page|below|reply|chat|whatsapp|confirm|verify|verification|"
+    r"receive|stipend|salary|selection|activate)\b|फ़ॉर्म|फॉर्म|लिंक|पेज|पुष्टि|सत्यापन|स्टाइपेंड"
+)
+_LOGIN = _rx(r"\b(?:log\s?in|login|sign\s?in|signin)\b|लॉग इन|लॉगिन|साइन इन")
+
+
+def _secret_typed_into_form(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        t = sentence.text
+        if is_warning(t) or _LOGIN.search(t) or not _SECRET.search(t):
+            continue
+        if not _THEIR_FORM_OR_PURPOSE.search(t):
+            continue
+        if any(not negated_around(t, m.start(), m.end()) for m in _ENTER_VERB.finditer(t)):
+            hits.append(sentence)
+    return hits
+
+
 def asks_secret(ctx: Context) -> list[Span]:
-    return _noun_verb_check(ctx, _SECRET, _SHARE_VERB)
+    return _noun_verb_check(ctx, _SECRET, _SHARE_VERB) + _secret_typed_into_form(ctx)
 
 
 # --- FREE_EMAIL ----------------------------------------------------------------------------
@@ -316,6 +343,11 @@ _NO_INTERVIEW = _rx(
     r"|\bno need to (?:attend|give|face|clear|take|appear (?:for|in)) (?:any |an |the )?interview"
     r"|\binterview (?:dene|dena|attend karne) ki (?:koi )?(?:zarurat|jarurat|zaroorat) nahi"
     r"|(?:इंटरव्यू|साक्षात्कार) (?:देने|में शामिल होने) की (?:कोई )?(?:जरूरत|ज़रूरत|ज़रूरत) नहीं"
+    # "No technical round": the negation is the signal, as above.
+    r"|\bno (?:technical|tech|coding|aptitude) (?:round|test)s?\b"
+    r"|\bwithout (?:any |a )?(?:technical|tech|coding) (?:round|test)"
+    r"|\b(?:technical|tech|coding) (?:round|test) (?:is )?not (?:required|needed)"
+    r"|\btechnical round nahi|कोई तकनीकी (?:राउंड|परीक्षा) नहीं|तकनीकी राउंड की (?:जरूरत|ज़रूरत) नहीं"
 )
 
 
@@ -341,12 +373,13 @@ def no_interview(ctx: Context) -> list[Span]:
 
 _ID_DOC = _rx(
     r"\b(?:aadhaa?r|pan card|pan number|pan\b|bank (?:account|details|passbook|statement)|passbook|"
-    r"cancelled cheque|ifsc|account number)|\[(?:pan|aadhaar|account)\]|आधार|पैन|बैंक|पासबुक"
+    r"cancelled cheque|ifsc|account number|upi id|upi address|vpa)|\[(?:pan|aadhaar|account)\]"
+    r"|आधार|पैन|बैंक|पासबुक"
 )
 _SUBMIT_VERB = _rx(
-    r"\b(?:send|share|provide|submit|upload|mail|email|forward|bhejo|bhejein|bhej do|de do"
-    r"|dijiye)\b"
-    r"|भेजें|भेजो|भेज दें|दें|साझा कर|अपलोड"
+    r"\b(?:send|share|provide|submit|upload|mail|email|forward|fill(?:\s+in)?|enter|bhejo|bhejein"
+    r"|bhej do|de do|dijiye)\b"
+    r"|भेजें|भेजो|भेज दें|दें|साझा कर|अपलोड|भरें"
 )
 _LATER_STAGE = _rx(
     r"\bon (?:the )?joining day|\bat (?:the time of )?joining|\bduring onboarding"
@@ -552,6 +585,94 @@ def chat_only(ctx: Context) -> list[Span]:
     return [s for s in ctx.sentences if _CHAT_ONLY.search(s.text)]
 
 
+# --- TASK_EARNING ----------------------------------------------------------------------------
+# Paid per like, review, rating, subscription or task, or paid daily for them, or asked to prepay
+# to "unlock" tasks. A monthly stipend for social media, content or app-testing work is not this.
+
+_TASK_ACTIVITY = _rx(
+    r"\blik(?:e|es|ing)\s+(?:\w+\s+){0,2}(?:posts?|videos?|pages?|photos?|reels?)\b"
+    r"|\b(?:posts?|videos?|pages?|photos?|reels?)\s+(?:you\s+)?like\b"
+    r"|\b(?:writ(?:e|ing)|post(?:ing)?|giv(?:e|ing)|leav(?:e|ing))\s+(?:\d-star\s+|five-star\s+|"
+    r"positive\s+|fake\s+)?(?:reviews?|ratings?)\b"
+    r"|\brat(?:e|ing)\s+(?:\w+\s+)?(?:hotels?|products?|apps?|restaurants?|movies?|sellers?)\b"
+    r"|\bsubscrib(?:e|ing)\s+(?:to\s+)?(?:\w+\s+)?(?:channels?|youtube)\b"
+    r"|\bfollow(?:ing)?\s+(?:\w+\s+)?(?:accounts?|pages?|profiles?)\b"
+    r"|\b(?:like|review|subscribe)\s+(?:karo|karne|karke|likho|likhne)\b|\bhar\s+(?:like|review)\b"
+    r"|लाइक|रिव्यू|सब्सक्राइब|रेटिंग"
+)
+_UNIT = r"(?:tasks?|likes?|reviews?|ratings?|videos?|posts?|subscriptions?|channels?|follows?)"
+_PER_TASK_PAY = _rx(
+    rf"\b(?:per|for each|for every|each|every|a)\s+(?:\w+\s+)?{_UNIT}\b"
+    rf"|\bhar\s+{_UNIT}\b|हर\s+(?:रिव्यू|लाइक|टास्क|वीडियो)"
+)
+_DAILY_PAY = _rx(
+    r"\b(?:earn|kamao|kamaye|kamaiye|get paid|income|payouts?|milenge)\b.{0,40}?"
+    r"\b(?:daily|per day|a day|every day|every evening|roz|rozana)\b"
+    r"|\b(?:daily|roz)\b.{0,30}?\b(?:earn|kamao|income)\b|कमाएं|कमाई|प्रतिदिन"
+)
+_UNLOCK_TASKS = _rx(r"\b(?:unlock|activate|upgrade)\b|अनलॉक")
+_TASK_WORD = _rx(r"\b(?:tasks?|vip|level|task wallet)\b|टास्क")
+# "top up" is left out on purpose: a held-out example uses it (decision 62).
+_PREPAY = _rx(r"\b(?:pay|deposit|recharge|invest|jama|bharo)\b|जमा|भुगतान|रिचार्ज")
+
+
+def task_earning(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        t = sentence.text
+        if is_warning(t):
+            continue
+        paid_tasks = _TASK_ACTIVITY.search(t) and (
+            (_PER_TASK_PAY.search(t) and _money_spans(t)) or _DAILY_PAY.search(t)
+        )
+        prepay = (
+            _TASK_WORD.search(t)
+            and _UNLOCK_TASKS.search(t)
+            and any(not negated_around(t, m.start(), m.end()) for m in _PREPAY.finditer(t))
+        )
+        if paid_tasks or prepay:
+            hits.append(sentence)
+    return hits
+
+
+# --- BUY_EQUIPMENT ---------------------------------------------------------------------------
+# The candidate must buy a laptop or kit from a vendor or link the sender chooses, even with no
+# amount and a promise of a refund. Not when the company ships it or the student uses their own.
+
+_BUY = _rx(
+    r"\b(?:buy|purchase|order|procure|kharid(?:na|o|ein|iye|ni)?)\b|खरीदें|खरीदना|खरीदो|खरीदनी"
+)
+_EQUIPMENT = _rx(
+    r"\b(?:laptops?|(?:starter |training |joining |device )?kits?|devices?|headsets?|computers?|"
+    r"phones?|tablets?|software licen[cs]es?)\b|लैपटॉप|किट|डिवाइस"
+)
+_CHOSEN_SOURCE = _rx(
+    r"\bfrom\s+(?:our|the|this|a|an)?\s*(?:authori[sz]ed\s+|approved\s+|partner\s+|recommended\s+|"
+    r"designated\s+|official\s+)?(?:vendors?|partners?|suppliers?|stores?|shops?|sellers?|dealers?|"
+    r"links?|websites?|portals?)\b"
+    r"|\b(?:through|via|using|on)\s+(?:the\s+|this\s+)?(?:link|website|portal|url)\b"
+    r"|\bonly from\b|\bvendor\b|https?://|\b(?:is|ye|diye gaye)\s+link\b"
+    r"|दिए गए लिंक|लिंक से|हमारे (?:विक्रेता|वेंडर)"
+)
+_COMPANY_PROVIDES = _rx(
+    r"\b(?:we will (?:ship|send|provide|give)|company will (?:ship|send|provide|give)|provided by|"
+    r"bhejegi|degi|dega)\b|देगी|देगा|भेजेगी"
+)
+
+
+def buy_equipment(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        t = sentence.text
+        if is_warning(t) or _COMPANY_PROVIDES.search(t):
+            continue
+        if not (_EQUIPMENT.search(t) and _CHOSEN_SOURCE.search(t)):
+            continue
+        if any(not negated_around(t, m.start(), m.end()) for m in _BUY.finditer(t)):
+            hits.append(sentence)
+    return hits
+
+
 RULE_CHECKS: dict[str, RuleCheck] = {
     "PAY_BEFORE_JOIN": pay_before_join,
     "ASKS_SECRET": asks_secret,
@@ -561,4 +682,6 @@ RULE_CHECKS: dict[str, RuleCheck] = {
     "UNREAL_PAY": unreal_pay,
     "PRESSURE": pressure,
     "CHAT_ONLY": chat_only,
+    "TASK_EARNING": task_earning,
+    "BUY_EQUIPMENT": buy_equipment,
 }

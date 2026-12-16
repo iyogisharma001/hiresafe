@@ -82,7 +82,8 @@ GENUINE_CONTENT_WORK = [
     "Rs 12,000 per month.",
     "Please rate your interview experience at the end of the call.",
     "Activate your account on our internship portal to see your tasks for the week.",
-    "Social media intern ka kaam: posts schedule karna aur likes track karna, stipend 9,000 per month.",
+    "Social media intern ka kaam: posts schedule karna aur likes track karna, "
+    "stipend 9,000 per month.",
     "सोशल मीडिया इंटर्नशिप: पोस्ट बनाना और लाइक ट्रैक करना, स्टाइपेंड 10,000 रुपये प्रति माह।",
 ]
 

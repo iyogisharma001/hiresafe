@@ -1,6 +1,6 @@
 # HireSafe ruleset. Change points or thresholds only here, and bump the version when you do.
 # The version is stored with every report.
-version = "2026.12-real1"
+version = "2026.12-scam1"
 
 [thresholds]
 # High: any Critical rule, or total >= high_points with >= 1 High rule or >= 2 Medium rules.
@@ -98,6 +98,20 @@ points = 20
 active = true
 title = "This program charges a fee but doesn't say how much. Ask before you register."
 explanation = "The message says there is a fee, a cost or a discount on a fee, but gives no amount. Ask for the full amount in writing before you register or share anything."
+
+[rules.TASK_EARNING]
+severity = "critical"
+points = 100
+active = true
+title = "Pays per like, review, rating or task"
+explanation = "Being paid to like posts, write reviews, rate products or subscribe to channels, or being asked to pay to unlock tasks, is a common online task scam."
+
+[rules.BUY_EQUIPMENT]
+severity = "critical"
+points = 100
+active = true
+title = "Asks you to buy equipment from a seller they choose"
+explanation = "Genuine employers provide work equipment or let you use your own. Being told to buy a laptop or kit from their vendor or link, even with a promise of a refund, is a common way to take money."
 
 [unreal_pay]
 # Pay at or above these amounts (in rupees) counts as unusually high.
