@@ -25,6 +25,7 @@ from scripts.evals import PRIVATE_DIR, InvalidExample, split_for_group, validate
 TARGET = PRIVATE_DIR / "real_emails.eval.jsonl"
 HIGH_RISK = {"email", "upi", "pan", "phone", "aadhaar", "account", "address", "pin_code"}
 NOTE_FIELDS = (
+    "has_full_jd",
     "sender",
     "fee_stated_in_email",
     "fee_quote",
@@ -93,10 +94,16 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path)
     parser.add_argument("--all-tuning", action="store_true")
+    parser.add_argument("--name", default="real_emails", help="output: private/<name>.eval.jsonl")
     args = parser.parse_args()
-    for line in import_file(args.source, all_tuning=args.all_tuning):
-        print(line)
-    print(f"Wrote {TARGET} (git-ignored)")
+    target = PRIVATE_DIR / f"{args.name}.eval.jsonl"
+    report = import_file(args.source, target, all_tuning=args.all_tuning)
+    imported = sum(1 for line in report if "imported" in line)
+    print(f"Imported {imported} of {len(report)} rows; skipped {len(report) - imported}.")
+    for line in report:
+        if "skipped" in line:
+            print(line)
+    print(f"Wrote {target.name} in the private folder (git-ignored)")
     sys.exit(0)
 
 

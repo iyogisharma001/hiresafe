@@ -9,7 +9,7 @@ from app.core.config import get_settings
 from app.db.session import get_engine
 from app.jobs.app import app
 from app.jobs.process import process_check
-from app.llm.factory import get_llm_client
+from app.llm.factory import student_facing_llm
 from app.llm.guard import CircuitBreaker, Guard, SpendLedger
 
 
@@ -35,5 +35,5 @@ def ping(message: str) -> str:
 def analyze_check(check_id: str) -> str:
     factory = sessionmaker(bind=get_engine(), expire_on_commit=False)
     return process_check(
-        uuid.UUID(check_id), factory, get_llm_client(get_settings()), guard=get_guard()
+        uuid.UUID(check_id), factory, student_facing_llm(get_settings()), guard=get_guard()
     )

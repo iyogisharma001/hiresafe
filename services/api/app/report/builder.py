@@ -224,7 +224,7 @@ def build_report(
         partial_reason=partial_reason if partial else None,
         analysis_mode=(
             "rules_only"
-            if partial
+            if partial or reader == "none"
             else "test_reader_and_rules"
             if reader == "fake"
             else "ai_and_rules"

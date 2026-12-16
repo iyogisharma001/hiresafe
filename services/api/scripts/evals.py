@@ -24,7 +24,8 @@ RESULTS_DIR = EVALS_DIR / "results"
 
 # Real emails are labelled by what they are, not as scams: "paid_program" (states a fee) or
 # "unclear" (doesn't say).
-LABELS = {"scam", "genuine", "paid_program", "unclear"}
+# "campus_posting": shared by the placement cell, not independently verified.
+LABELS = {"scam", "genuine", "paid_program", "unclear", "campus_posting"}
 REAL_CONSENT = {"yes", "recipient"}
 LANGUAGES = {"en", "hi", "hinglish"}
 SPLITS = {"tuning", "heldout"}
