@@ -18,6 +18,7 @@ from app.llm.base import LLMClient, LLMResult
 from app.llm.fake import FakeLLM
 from scripts.evals import (
     LEVELS,
+    PRIVATE_DIR,
     RESULTS_DIR,
     Metrics,
     Prediction,
@@ -158,10 +159,54 @@ def render(set_name: str, preds_by_mode: dict[str, list[Prediction]]) -> list[st
     return lines
 
 
+def render_private(preds_by_mode: dict[str, list[Prediction]]) -> list[str]:
+    """IDs, labels, levels and rule names only. Written to the git-ignored private folder."""
+    modes = list(preds_by_mode)
+    lines = [
+        "# Private real-email results (git-ignored; never commit or quote)",
+        "",
+        "All rows are in the tuning split: the rules were designed from these emails.",
+        "",
+        "| ID | Label | " + " | ".join(modes) + " |",
+        "|---|---|" + "---|" * len(modes),
+    ]
+    first = preds_by_mode[modes[0]]
+    for i, p in enumerate(first):
+        cells = []
+        for mode in modes:
+            q = preds_by_mode[mode][i]
+            cells.append(f"{q.level} [{', '.join(q.fired_rules) or '-'}]")
+        lines.append(f"| {p.id} | {p.label} | " + " | ".join(cells) + " |")
+    lines.append("")
+    for mode in modes:
+        preds = preds_by_mode[mode]
+        for label in ("paid_program", "unclear"):
+            subset = [p for p in preds if p.label == label]
+            if not subset:
+                continue
+            flagged = sum(p.level in ("high", "medium") for p in subset)
+            counts = ", ".join(
+                f"{level} {sum(p.level == level for p in subset)}" for level in LEVELS
+            )
+            lines.append(
+                f"- {mode}, {label}: flagged {count_pct(flagged, len(subset))}; levels: {counts}"
+            )
+    return lines + [""]
+
+
 def main() -> None:
     rows = load_all()
     report = list(HEADER)
     data: dict[str, Any] = {}
+    private = [r for r in rows if r["set"] == "private"]
+    if private:
+        private_preds = {mode: predict(private, make()) for mode, make in MODES.items()}
+        (PRIVATE_DIR / "results.md").write_text(
+            "\n".join(render_private(private_preds)) + "\n", encoding="utf-8", newline="\n"
+        )
+        print(
+            f"Private results: {len(private)} examples, written to the git-ignored private folder."
+        )
     for set_name in ("core", "payment", "real"):
         subset = [r for r in rows if r["set"] == set_name]
         if not subset:

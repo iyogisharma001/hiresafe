@@ -55,6 +55,8 @@ class Report(BaseModel):
     follow_up_note: str | None = None
     # On every report that isn't High: a question the student can copy and send to the recruiter.
     confirm_question: str | None = None
+    # Training or internship programs that say nothing at all about fees.
+    fee_note: str | None = None
     points: int
     ruleset_version: str
     language: Language

@@ -168,3 +168,34 @@ Small decisions made while building, with the reason. Newest last.
     once. Adapter errors carry fixed messages and drop the SDK's exception chain, so no request data can reach logs.
 52. **Not verified against the live API.** All adapter tests use mocked HTTP responses. The first real call must
     confirm the request is accepted (in particular the JSON schema) before any evaluation on real offers.
+
+## Real-email rules (2026-12-15)
+
+53. **Real emails stay private.** The owner's masked emails live only in `evals/data/private/` (git-ignored before the
+    file was copied). The importer refuses rows that still contain phones, emails, UPI IDs, ID or account numbers, or
+    addresses, and re-masks possible names. Results for this set are written only to the private folder. Nothing from
+    these emails is committed or quoted in code, tests, docs or PRs; tests use synthetic sentences written for them.
+54. **Labels describe, not accuse:** real emails are labelled `paid_program` (states a fee) or `unclear`. All 11 are
+    in the tuning split because the rules were designed from them, so they cannot measure accuracy.
+55. **FEE_MENTIONED (Medium, 20):** a program says it charges a fee, cost or discount on a fee but gives no amount.
+    It does not fire on "no fee" or "fee: none", on a company's fees to its clients or customers, when the employer
+    pays or reimburses, in warning sentences, or when an amount is stated (then the unit belongs to PAY_BEFORE_JOIN).
+    If PAY_BEFORE_JOIN fires anywhere in the message, the amount is known, so only PAY_BEFORE_JOIN counts.
+    POSSIBLE_PAYMENT skips text already covered by FEE_MENTIONED.
+56. **No-fee-information note.** A training or internship *program* (program, programme, initiative, course,
+    bootcamp, drive; "this/the/our program") that mentions nothing about fees, cost, payment, scholarship, discount
+    or "free" keeps its level and gets "This message doesn't say whether there's a fee. Ask before you register."
+    That text replaces "We found no warning signs". Ordinary offers that never say "program" are unchanged.
+57. **PRESSURE ignores the sender's own promises.** "Issued / sent / shared within 48 hours" (English verb before the
+    time) and "… के अंदर भेजा जाएगा" (Hindi and Hinglish verb after) are not pressure on the student.
+58. **Proposal (not built): sender address and two Low signals.** An optional `sender_email` field, masked like any
+    email (local part hidden, domain kept). Two Low (8-point) signals:
+    - SENDER_MISMATCH_COLLEGE: the sender's domain is an educational domain (`.edu`, `.ac.in`, `.edu.in`) but the
+      message promotes a named company's program.
+    - BRAND_CERTIFICATE_CLAIM: the message names a large brand or a government body as the issuer or partner of a
+      certificate ("<brand>-certified", "certificate from <brand>") while the sender's domain is not that brand's.
+    To avoid flagging real placement-cell emails: never fire when the sender's domain matches the student's own
+    college (an allow-list the student or we configure, e.g. the domain of the address they received it on); never
+    fire on an `.edu` sender alone; require the company named to differ from the sender organisation; and accept
+    forwarded notices that name a specific company role with an interview step. Both stay Low, so on their own they
+    can never move a report above "Not enough information" (two Low signals = 16 < 20).
