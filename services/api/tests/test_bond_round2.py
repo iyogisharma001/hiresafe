@@ -106,6 +106,13 @@ PENALTY = [
     ("If you resign within 12 months, you are liable to pay Rs 1,00,000 to the company.", 100000),
     ("12 mahine ke andar resign kiya to company ko Rs 1,00,000 dene honge.", 100000),
     ("12 महीने के भीतर इस्तीफा देने पर आपको कंपनी को 1,00,000 रुपये देने होंगे।", 100000),
+    (
+        "Should an employee terminate the service within 18 months of joining, the employee shall"
+        " be liable to pay Rs 4,00,000 to the company.",
+        400000,
+    ),
+    ("18 mahine ke andar service terminate ki to company ko Rs 4,00,000 dene honge.", 400000),
+    ("18 महीने के भीतर सेवा समाप्त करने पर कंपनी को 4,00,000 रुपये देने होंगे।", 400000),
 ]
 
 
