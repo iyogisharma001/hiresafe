@@ -25,3 +25,6 @@ Thumbs.db
 
 # Real evaluation examples stay local unless you decide to commit them.
 evals/data/real/
+
+# Real emails shared privately by the owner. Never commit, quote or copy them anywhere else.
+evals/data/private/

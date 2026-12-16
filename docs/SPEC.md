@@ -100,6 +100,7 @@ Each rule has a stable ID, severity, points, plain-language reason, evidence req
 | PRESSURE | Very short deadline or threat of losing the offer | Low | 8 | M1 |
 | CHAT_ONLY | Whole process runs only on WhatsApp or Telegram | Low | 8 | M1 |
 | POSSIBLE_PAYMENT | Only the LLM found a verified payment claim; worded "This may ask you to pay. Check this line." | Medium | 20 | M1.5 |
+| FEE_MENTIONED | The program charges a fee but gives no amount ("fee: applicable", "a nominal fee applies", "fees after registration", "x% off the course fee"); worded "This program charges a fee but doesn't say how much. Ask before you register." | Medium | 20 | M1.6 |
 
 Until its milestone, a rule is reported as "could not verify" and adds 0 points.
 
@@ -117,6 +118,8 @@ Absence of proof is not proof of a scam. A failed or timed-out check is "could n
 
 ### Report
 Show the risk level, a one-sentence summary, reasons with highlighted evidence, what was checked, what could not be verified, and next steps. Describe signals, not guilt: write "High risk: asks for Rs 1,999 before joining", never "This company is a scam". State that the result is guidance and can be wrong.
+
+If a training or internship program doesn't mention fees at all, keep the level and say "This message doesn't say whether there's a fee. Ask before you register." instead of "We found no warning signs".
 
 When no rule fires, keep the level "Not enough information" and say: "We found no warning signs in this text, but we couldn't verify the company. Check its official website before sharing documents."
 

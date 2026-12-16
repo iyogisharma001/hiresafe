@@ -33,7 +33,10 @@ _HEADLINES = {
     "PRESSURE": "pushes you to act within a very short time",
     "CHAT_ONLY": "runs hiring only on WhatsApp or Telegram",
     "POSSIBLE_PAYMENT": "may ask you to pay; check the highlighted line",
+    "FEE_MENTIONED": "charges a fee but doesn't say how much",
 }
+
+FEE_NOTE = "This message doesn't say whether there's a fee. Ask before you register."
 
 LATE_PAYMENT_NOTE = (
     "Some fake internships ask for money only at the last step. "
@@ -105,9 +108,11 @@ def _headline(hit: RuleHit) -> str:
     return _HEADLINES[hit.rule_id]
 
 
-def _summary(score: Score, hits: list[RuleHit], ruleset: Ruleset) -> str:
+def _summary(
+    score: Score, hits: list[RuleHit], ruleset: Ruleset, fee_note: str | None = None
+) -> str:
     if not hits:
-        return NO_SIGNALS_SUMMARY
+        return fee_note or NO_SIGNALS_SUMMARY
     ordered = sorted(hits, key=lambda h: -ruleset.rules[h.rule_id].points)
     more = len(ordered) - 1
     extra = f", and {more} more warning sign{'s' if more > 1 else ''}" if more else ""
@@ -169,7 +174,9 @@ def build_report(
     partial: bool,
     reader: str = "ai",
     partial_reason: str | None = None,
+    fee_unknown: bool = False,
 ) -> Report:
+    fee_note = FEE_NOTE if fee_unknown else None
     reasons = [
         Reason(
             rule_id=hit.rule_id,
@@ -203,7 +210,8 @@ def build_report(
     return Report(
         level=score.level,
         level_label=LEVEL_LABELS[score.level],
-        summary=_summary(score, hits, ruleset),
+        summary=_summary(score, hits, ruleset, fee_note),
+        fee_note=fee_note,
         payment_warning=_payment_warning(hits),
         follow_up_note=LATE_PAYMENT_NOTE if not hits else None,
         confirm_question=CONFIRM_QUESTION if score.level != "high" else None,

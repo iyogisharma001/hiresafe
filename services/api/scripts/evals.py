@@ -17,9 +17,15 @@ PAYMENT_FILE = EVALS_DIR / "data" / "payment_wording.jsonl"
 # Synthetic example sets, by name. Each row gets a "set" field from this.
 SYNTHETIC_SETS = {"core": SYNTHETIC_FILE, "payment": PAYMENT_FILE}
 REAL_DIR = EVALS_DIR / "data" / "real"
+# Real emails shared privately by the owner. Git-ignored; results are written here too, never to
+# the committed results folder. Only "*.eval.jsonl" files in it are evaluation sets.
+PRIVATE_DIR = EVALS_DIR / "data" / "private"
 RESULTS_DIR = EVALS_DIR / "results"
 
-LABELS = {"scam", "genuine"}
+# Real emails are labelled by what they are, not as scams: "paid_program" (states a fee) or
+# "unclear" (doesn't say).
+LABELS = {"scam", "genuine", "paid_program", "unclear"}
+REAL_CONSENT = {"yes", "recipient"}
 LANGUAGES = {"en", "hi", "hinglish"}
 SPLITS = {"tuning", "heldout"}
 LEVELS = ["high", "medium", "low", "not_enough_information"]
@@ -55,8 +61,8 @@ def validate(row: dict[str, Any]) -> None:
         raise InvalidExample(
             f"{row['id']}: synthetic must be true exactly when source_type is synthetic"
         )
-    if not row["synthetic"] and row["consent"] != "yes":
-        raise InvalidExample(f"{row['id']}: real examples need consent 'yes'")
+    if not row["synthetic"] and row["consent"] not in REAL_CONSENT:
+        raise InvalidExample(f"{row['id']}: real examples need consent 'yes' or 'recipient'")
     if not isinstance(row["expected_rules"], list):
         raise InvalidExample(f"{row['id']}: expected_rules must be a list")
 
@@ -88,6 +94,9 @@ def load_all() -> list[dict[str, Any]]:
     if REAL_DIR.exists():
         for path in sorted(REAL_DIR.glob("*.jsonl")):
             rows.extend({**row, "set": "real"} for row in load_jsonl(path))
+    if PRIVATE_DIR.exists():
+        for path in sorted(PRIVATE_DIR.glob("*.eval.jsonl")):
+            rows.extend({**row, "set": "private"} for row in load_jsonl(path))
     ids = [r["id"] for r in rows]
     duplicates = {i for i in ids if ids.count(i) > 1}
     if duplicates:
