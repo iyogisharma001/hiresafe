@@ -41,10 +41,48 @@ def _rx(pattern: str) -> re.Pattern[str]:
     return re.compile(pattern, re.IGNORECASE)
 
 
+# --- Who is acting --------------------------------------------------------------------------
+# The scam rules are about what the candidate is asked to do. When customers, users or clients
+# act ("customers buy laptops from our site", "users enter a PIN"), or the verb describes the
+# product being built ("build a form where you enter a password"), it is ordinary job content.
+_THIRD_PARTY = re.compile(
+    r"(?i)\b(?:customers?|users?|end[- ]users?|clients?|buyers?|shoppers?|visitors?|consumers?|"
+    r"merchants?|sellers?|people|members|patients|subscribers|players|grahak)\b"
+    r"|ग्राहक|ग्राहकों|उपयोगकर्ता|उपयोगकर्ताओं|यूज़र|यूजर|लोग"
+)
+_RELATIVE = re.compile(
+    r"(?i)\b(?:where|that|which|who|whom|so that|lets?|allows?|enables?)\b"
+    r"|\b(?:jisme|jismein|jahan|jahaan|jisse|jinhe|jo)\b|जिसमें|जिससे|जहां|जहाँ|(?:^|\s)जो(?:\s|$)"
+)
+_BUILD = re.compile(
+    r"(?i)\b(?:build|develop|design|create|implement|code|test|maintain|integrate|launch|"
+    r"banao|banayein|likho)\b|बनाएं|बनाओ|विकसित|डिज़ाइन|डिजाइन"
+)
+_ACTOR_WINDOW = 8
+
+
+def candidate_acts(text: str, verb_start: int) -> bool:
+    """False when someone other than the candidate does the verb at verb_start."""
+    before = text[:verb_start]
+    if _THIRD_PARTY.search(" ".join(before.split()[-_ACTOR_WINDOW:])):
+        return False
+    relatives = list(_RELATIVE.finditer(before))
+    if not relatives:
+        return True
+    head = before[: relatives[-1].start()]
+    # "customers ki madad karenge jo ... order karte hain": the relative clause belongs to them.
+    if _THIRD_PARTY.search(" ".join(head.split()[-4:])):
+        return False
+    return not _BUILD.search(head)
+
+
 def _active_verbs(clause: Span, verb: re.Pattern[str]) -> list[re.Match[str]]:
-    """Verb matches in the clause that are not negated by the words right around them."""
+    """Verb matches the candidate is asked to do, not negated by the words right around them."""
     return [
-        m for m in verb.finditer(clause.text) if not negated_around(clause.text, m.start(), m.end())
+        m
+        for m in verb.finditer(clause.text)
+        if not negated_around(clause.text, m.start(), m.end())
+        and candidate_acts(clause.text, m.start())
     ]
 
 
@@ -269,8 +307,57 @@ _SHARE_VERB = _rx(
 )
 
 
+# Typing a secret into their form or link is the same as sharing it: "enter the OTP in the form
+# below", "fill in your UPI PIN on the payment page". Entering an OTP to log in is normal.
+_ENTER_VERB = _rx(
+    r"\b(?:enter|fill(?:\s+in|\s+up)?|type|submit|input|key\s+in|put)\b"
+    r"|\b(?:fill|type|enter|daalo|dalo|daal do|likho)\s*(?:karo|karein|kijiye|kar do)?\b"
+    r"|दर्ज कर[\u0900-\u097F]*|डालें|डालो|भरें|भरो|टाइप कर[\u0900-\u097F]*|लिखें"
+)
+_THEIR_FORM_OR_PURPOSE = _rx(
+    r"\b(?:form|google form|link|page|below|reply|chat|whatsapp|confirm|verify|verification|"
+    r"receive|stipend|salary|selection|activate)\b|फ़ॉर्म|फॉर्म|लिंक|पेज|पुष्टि|सत्यापन|स्टाइपेंड"
+)
+_LOGIN = _rx(r"\b(?:log\s?in|login|sign\s?in|signin)\b|लॉग इन|लॉगिन|साइन इन")
+
+
+def _secret_typed_into_form(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        t = sentence.text
+        if is_warning(t) or _LOGIN.search(t) or not _SECRET.search(t):
+            continue
+        if not _THEIR_FORM_OR_PURPOSE.search(t):
+            continue
+        if any(
+            not negated_around(t, m.start(), m.end())
+            and candidate_acts(t, m.start())
+            and _secret_is_object(t, m)
+            for m in _ENTER_VERB.finditer(t)
+        ):
+            hits.append(sentence)
+    return hits
+
+
+def _secret_is_object(t: str, verb: re.Match[str]) -> bool:
+    """The secret must be what is typed: within 4 words of the verb and in the same clause
+    ("apna OTP fill karo", "enter the OTP"), not across a "where / jahan / जहां" boundary
+    ("OTP page ke test cases likho jahan users PIN enter karte hain")."""
+    before_text = t[: verb.start()]
+    after_text = t[verb.end() :]
+    rel_before = list(_RELATIVE.finditer(before_text))
+    if rel_before:
+        before_text = before_text[rel_before[-1].end() :]
+    rel_after = _RELATIVE.search(after_text)
+    if rel_after:
+        after_text = after_text[: rel_after.start()]
+    before = " ".join(before_text.split()[-4:])
+    after = " ".join(after_text.split()[:4])
+    return bool(_SECRET.search(before) or _SECRET.search(after))
+
+
 def asks_secret(ctx: Context) -> list[Span]:
-    return _noun_verb_check(ctx, _SECRET, _SHARE_VERB)
+    return _noun_verb_check(ctx, _SECRET, _SHARE_VERB) + _secret_typed_into_form(ctx)
 
 
 # --- FREE_EMAIL ----------------------------------------------------------------------------
@@ -316,6 +403,11 @@ _NO_INTERVIEW = _rx(
     r"|\bno need to (?:attend|give|face|clear|take|appear (?:for|in)) (?:any |an |the )?interview"
     r"|\binterview (?:dene|dena|attend karne) ki (?:koi )?(?:zarurat|jarurat|zaroorat) nahi"
     r"|(?:इंटरव्यू|साक्षात्कार) (?:देने|में शामिल होने) की (?:कोई )?(?:जरूरत|ज़रूरत|ज़रूरत) नहीं"
+    # "No technical round": the negation is the signal, as above.
+    r"|\bno (?:technical|tech|coding|aptitude) (?:round|test)s?\b"
+    r"|\bwithout (?:any |a )?(?:technical|tech|coding) (?:round|test)"
+    r"|\b(?:technical|tech|coding) (?:round|test) (?:is )?not (?:required|needed)"
+    r"|\btechnical round nahi|कोई तकनीकी (?:राउंड|परीक्षा) नहीं|तकनीकी राउंड की (?:जरूरत|ज़रूरत) नहीं"
 )
 
 
@@ -341,12 +433,13 @@ def no_interview(ctx: Context) -> list[Span]:
 
 _ID_DOC = _rx(
     r"\b(?:aadhaa?r|pan card|pan number|pan\b|bank (?:account|details|passbook|statement)|passbook|"
-    r"cancelled cheque|ifsc|account number)|\[(?:pan|aadhaar|account)\]|आधार|पैन|बैंक|पासबुक"
+    r"cancelled cheque|ifsc|account number|upi id|upi address|vpa)|\[(?:pan|aadhaar|account)\]"
+    r"|आधार|पैन|बैंक|पासबुक"
 )
 _SUBMIT_VERB = _rx(
-    r"\b(?:send|share|provide|submit|upload|mail|email|forward|bhejo|bhejein|bhej do|de do"
-    r"|dijiye)\b"
-    r"|भेजें|भेजो|भेज दें|दें|साझा कर|अपलोड"
+    r"\b(?:send|share|provide|submit|upload|mail|email|forward|fill(?:\s+in)?|enter|bhejo|bhejein"
+    r"|bhej do|de do|dijiye)\b"
+    r"|भेजें|भेजो|भेज दें|दें|साझा कर|अपलोड|भरें"
 )
 _LATER_STAGE = _rx(
     r"\bon (?:the )?joining day|\bat (?:the time of )?joining|\bduring onboarding"
@@ -552,6 +645,132 @@ def chat_only(ctx: Context) -> list[Span]:
     return [s for s in ctx.sentences if _CHAT_ONLY.search(s.text)]
 
 
+# --- TASK_EARNING ----------------------------------------------------------------------------
+# Paid per like, review, rating, subscription or task, or paid daily for them, or asked to prepay
+# to "unlock" tasks. A monthly stipend for social media, content or app-testing work is not this.
+
+_TASK_ACTIVITY = _rx(
+    r"\blik(?:e|es|ing)\s+(?:\w+\s+){0,2}(?:posts?|videos?|pages?|photos?|reels?)\b"
+    r"|\b(?:posts?|videos?|pages?|photos?|reels?)\s+(?:you\s+)?like\b"
+    r"|\b(?:writ(?:e|ing)|post(?:ing)?|giv(?:e|ing)|leav(?:e|ing))\s+(?:\d-star\s+|five-star\s+|"
+    r"positive\s+|fake\s+)?(?:reviews?|ratings?)\b"
+    r"|\brat(?:e|ing)\s+(?:\w+\s+)?(?:hotels?|products?|apps?|restaurants?|movies?|sellers?)\b"
+    r"|\bsubscrib(?:e|ing)\s+(?:to\s+)?(?:\w+\s+)?(?:channels?|youtube)\b"
+    r"|\bfollow(?:ing)?\s+(?:\w+\s+)?(?:accounts?|pages?|profiles?)\b"
+    r"|\b(?:like|review|subscribe)\s+(?:karo|karne|karke|likho|likhne)\b|\bhar\s+(?:like|review)\b"
+    r"|लाइक|रिव्यू|सब्सक्राइब|रेटिंग"
+)
+_UNIT = r"(?:tasks?|likes?|reviews?|ratings?|videos?|posts?|subscriptions?|channels?|follows?)"
+_PER_TASK_PAY = _rx(
+    rf"\b(?:per|for each|for every|each|every|a)\s+(?:\w+\s+)?{_UNIT}\b"
+    rf"|\bhar\s+{_UNIT}\b|हर\s+(?:रिव्यू|लाइक|टास्क|वीडियो|पोस्ट)"
+)
+_DAILY_PAY = _rx(
+    r"\b(?:earn|kamao|kamaye|kamaiye|get paid|income|payouts?|milenge)\b.{0,40}?"
+    r"\b(?:daily|per day|a day|every day|every evening|roz|rozana)\b"
+    r"|\b(?:daily|roz)\b.{0,30}?\b(?:earn|kamao|income)\b|कमाएं|कमाई|प्रतिदिन"
+)
+# Writing or reviewing for the company's own blog or site is ordinary content work.
+_OWN_CONTENT = _rx(
+    r"\b(?:for|on|in)\s+(?:our|the company's|the|company)\s+(?:own\s+)?(?:blog|website|site|"
+    r"magazine|newsletter|publication)\b|\bhamare blog\b|\bblog ke liye\b|हमारे ब्लॉग"
+)
+_REVIEW_WORK = _rx(r"\b(?:reviews?|ratings?|review|likho|likhne)\b|रिव्यू|रेटिंग")
+# The payment must be FOR unlocking tasks: "deposit Rs 500 to unlock the VIP task level",
+# "deposit karo, phir tasks unlock honge", "टास्क अनलॉक करने के लिए ... जमा करें". "Pay", "level"
+# and "upgrade" in one sentence ("we pay above entry level and help you upgrade") are not enough.
+_TASK_NOUN = r"(?:tasks?|vip(?:\s+task)?|task\s+(?:level|wallet|account)s?|टास्क)"
+_UNLOCK = r"(?:unlock|activate|upgrade|अनलॉक)"
+# Whole words only: "payment link" is not "pay" (decision 64).
+_PREPAY_VERB = r"(?:(?:pay|deposit|recharge|invest|jama|bharo)\b|जमा|भुगतान|रिचार्ज)"
+_PAY_TO_UNLOCK = _rx(
+    rf"(?P<v1>\b{_PREPAY_VERB}).{{0,50}}?\b(?:to|for|then|phir|so)\b.{{0,25}}?"
+    rf"(?:{_UNLOCK}\b.{{0,30}}?{_TASK_NOUN}|{_TASK_NOUN}.{{0,15}}?{_UNLOCK})"
+    rf"|(?:{_TASK_NOUN}.{{0,15}}?{_UNLOCK}|{_UNLOCK}\b.{{0,30}}?{_TASK_NOUN}).{{0,30}}?"
+    rf"(?:के लिए|ke liye|\bby\b).{{0,40}}?(?P<v2>{_PREPAY_VERB}|paying|depositing|recharging)"
+)
+
+
+def _candidate_pays_to_unlock(t: str) -> bool:
+    for m in _PAY_TO_UNLOCK.finditer(t):
+        group = "v1" if m.group("v1") else "v2"
+        start, end = m.span(group)
+        if not negated_around(t, start, end) and candidate_acts(t, start):
+            return True
+    return False
+
+
+def task_earning(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        t = sentence.text
+        if is_warning(t):
+            continue
+        activities = [
+            m
+            for m in _TASK_ACTIVITY.finditer(t)
+            if candidate_acts(t, m.start())
+            and not (_REVIEW_WORK.search(m.group(0)) and _OWN_CONTENT.search(t))
+        ]
+        paid_tasks = activities and (
+            (_PER_TASK_PAY.search(t) and _money_spans(t)) or _DAILY_PAY.search(t)
+        )
+        if paid_tasks or _candidate_pays_to_unlock(t):
+            hits.append(sentence)
+    return hits
+
+
+# --- BUY_EQUIPMENT ---------------------------------------------------------------------------
+# The candidate must buy a laptop or kit from a vendor or link the sender chooses, even with no
+# amount and a promise of a refund. Not when the company ships it or the student uses their own.
+
+_BUY = _rx(
+    r"\b(?:buy|purchase|order|procure|kharid(?:na|o|ein|iye|ni)?|kharid\s+sak\w*|order\s+kar\w*)\b"
+    r"|खरीद[\u0900-\u097F]*|ऑर्डर\s+कर[\u0900-\u097F]*"
+)
+_EQUIPMENT = _rx(
+    r"\b(?:laptops?|(?:starter |training |joining |device )?kits?|devices?|headsets?|computers?|"
+    r"phones?|tablets?|software licen[cs]es?)\b|लैपटॉप|किट|डिवाइस"
+)
+_CHOSEN_SOURCE = _rx(
+    r"\bfrom\s+(?:our|the|this|a|an)?\s*(?:authori[sz]ed\s+|approved\s+|partner\s+|recommended\s+|"
+    r"designated\s+|official\s+)?(?:vendors?|partners?|suppliers?|stores?|shops?|sellers?|dealers?|"
+    r"links?|websites?|portals?)\b"
+    r"|\b(?:through|via|using|on)\s+(?:the\s+|this\s+)?(?:link|website|portal|url)\b"
+    r"|\bonly from\b|\bvendor\b|https?://|\b(?:is|ye|diye gaye)\s+link\b"
+    r"|\b(?:hamare|is|iss|ye)\s+(?:vendor|store|shop|seller|website|dukaan)\s+se\b"
+    r"|दिए गए लिंक|लिंक से|हमारे (?:विक्रेता|वेंडर|स्टोर|वेबसाइट|दुकान)"
+)
+_EQUIP_N = r"(?:laptops?|kits?|devices?|headsets?|computers?|phones?|tablets?|equipment)"
+# Only the company providing the EQUIPMENT cancels the rule. "We will give you a full refund"
+# does not: the candidate still pays first.
+_COMPANY_PROVIDES = _rx(
+    r"\b(?:we|we'll|company|the company|employer|hum)\s+(?:will\s+|shall\s+)?(?:ship|send|provide|"
+    rf"give|issue|lend|deliver)\s+(?:you\s+|your\s+)?(?:\w+\s+){{0,3}}{_EQUIP_N}\b"
+    rf"|\b{_EQUIP_N}\s+(?:\w+\s+){{0,3}}(?:will be|is|are)\s+(?:provided|shipped|given|issued|sent|"
+    r"delivered)\b"
+    r"|\bcompany\s+(?:aapko\s+)?(?:\w+\s+){0,2}(?:laptop|kit|device)\s+(?:degi|dega|bhejegi|bhejega)\b"
+    r"|\blaptop\s+company ki taraf se milega\b"
+    r"|कंपनी\s+(?:आपको\s+)?(?:\S+\s+){0,2}(?:लैपटॉप|किट|डिवाइस)\s+(?:देगी|देगा|भेजेगी)"
+)
+
+
+def buy_equipment(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        t = sentence.text
+        if is_warning(t) or _COMPANY_PROVIDES.search(t):
+            continue
+        if not (_EQUIPMENT.search(t) and _CHOSEN_SOURCE.search(t)):
+            continue
+        if any(
+            not negated_around(t, m.start(), m.end()) and candidate_acts(t, m.start())
+            for m in _BUY.finditer(t)
+        ):
+            hits.append(sentence)
+    return hits
+
+
 RULE_CHECKS: dict[str, RuleCheck] = {
     "PAY_BEFORE_JOIN": pay_before_join,
     "ASKS_SECRET": asks_secret,
@@ -561,4 +780,6 @@ RULE_CHECKS: dict[str, RuleCheck] = {
     "UNREAL_PAY": unreal_pay,
     "PRESSURE": pressure,
     "CHAT_ONLY": chat_only,
+    "TASK_EARNING": task_earning,
+    "BUY_EQUIPMENT": buy_equipment,
 }

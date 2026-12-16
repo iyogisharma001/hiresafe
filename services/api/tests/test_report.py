@@ -100,7 +100,7 @@ def test_m2_checks_are_listed_as_could_not_verify() -> None:
         "DOMAIN_MISMATCH",
         "NEW_DOMAIN",
     }
-    assert report.ruleset_version == "2026.12-real1"
+    assert report.ruleset_version == "2026.12-scam1"
     assert report.disclaimer and report.masking_note
 
 

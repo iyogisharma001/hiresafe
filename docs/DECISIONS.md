@@ -203,3 +203,36 @@ Small decisions made while building, with the reason. Newest last.
     deposit, शुल्क, फीस, "program/course cost"), a free-of-charge statement ("free of cost", "no cost", "is free",
     "bilkul free", निःशुल्क, "मुफ्त है"), a payment request, or a FEE_MENTIONED pattern. "Feel free", "free time",
     "free food", "paid internship" and a stipend "payment" (भुगतान) no longer hide the note.
+
+## Common scam types (2026-12-16)
+
+60. **ASKS_SECRET covers typed secrets.** "Enter / fill in / type / submit" an OTP, PIN, CVV or password counts when
+    the sentence points to their form, link or page, or to a purpose such as confirming, verifying or receiving a
+    stipend, and does not mention logging in. "Enter the OTP to log in to our portal" does not fire. A UPI ID or bank
+    details alone are not secrets: UPI ID joined EARLY_ID_DOCS, and "fill in" / "enter" / "भरें" now count as
+    submitting a document there.
+61. **TASK_EARNING and BUY_EQUIPMENT (both Critical, 100).** TASK_EARNING needs a task activity (liking posts,
+    writing reviews, rating products, subscribing, following) plus pay per task or daily pay, or a prepay word with
+    "unlock / activate / upgrade" and a task word. Monthly stipends for social media, content or app-testing work do
+    not fire. BUY_EQUIPMENT needs a buy verb, equipment and a source the sender chooses (their vendor, store, link);
+    it fires even with no amount and a refund promise, and never when the company ships or provides the equipment or
+    the student uses their own. NO_INTERVIEW also covers "no technical round".
+62. **"top up" left out of the prepay words.** It appears in held-out example `pay-h02`, which the author wrote and
+    had seen. With it, that example would have moved to High; without it, it stays "Not enough information". Add
+    "top up" only with a new tuning example.
+63. **Scam rules fire only when the candidate is asked to act.** A shared check (`candidate_acts`) rejects a verb
+    when customers, users, clients or similar third parties appear in the 8 words before it, when a relative word
+    (where, that, who, jahan, jo, जहां, जो) follows such a party, or when the verb sits in a relative clause after a
+    build verb ("build a form where you enter a password"). It applies to ASKS_SECRET (both paths), EARLY_ID_DOCS,
+    TASK_EARNING and BUY_EQUIPMENT. A typed secret must also be the verb's object: within 4 words and the same
+    clause. Unlocking needs the payment to be for unlocking tasks ("deposit … to unlock … tasks", "… tasks unlock
+    ke liye … jama"); "pay", "level" and "upgrade" in one sentence are not enough. Reviews for the company's own
+    blog or site are normal content work. Only the company providing the equipment cancels BUY_EQUIPMENT; a refund
+    promise does not.
+64. **Held-out exposed a bug.** While checking levels, held-out `pay-h02` jumped to High because "pay" matched inside
+    "payment". The fix (whole-word prepay verbs) is general, not specific to that example; with it, `pay-h02` is back
+    to "Not enough information". Recorded so the held-out result is read with that in mind.
+65. **Fifteen genuine job lines, run once; two known false alarms kept as strict xfail tests**
+    (`tests/test_genuine_job_lines.py`): automation scripts that "enter … CVV" on a checkout page (ASKS_SECRET: the
+    actor check doesn't treat scripts or tests as the actor) and "the company pays the registration fee" next to a
+    stipend amount (PAY_BEFORE_JOIN: the employer-pays check doesn't recognise "pays"). Not fixed yet.

@@ -101,6 +101,8 @@ Each rule has a stable ID, severity, points, plain-language reason, evidence req
 | CHAT_ONLY | Whole process runs only on WhatsApp or Telegram | Low | 8 | M1 |
 | POSSIBLE_PAYMENT | Only the LLM found a verified payment claim; worded "This may ask you to pay. Check this line." | Medium | 20 | M1.5 |
 | FEE_MENTIONED | The program charges a fee but gives no amount ("fee: applicable", "a nominal fee applies", "fees after registration", "x% off the course fee"); worded "This program charges a fee but doesn't say how much. Ask before you register." | Medium | 20 | M1.6 |
+| TASK_EARNING | Paid per like, review, rating, subscription or task, or daily for them, or asked to prepay to unlock tasks | Critical | 100 | scam1 |
+| BUY_EQUIPMENT | Must buy a laptop or kit from a vendor or link the sender chooses, even without an amount or with a refund promise | Critical | 100 | scam1 |
 
 Until its milestone, a rule is reported as "could not verify" and adds 0 points.
 
