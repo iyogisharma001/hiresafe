@@ -40,6 +40,7 @@ export function makeReport(overrides: Partial<Report> = {}): Report {
         evidence: [at(HTML)],
       },
     ],
+    info_notes: [],
     checked: ["Requests for money"],
     could_not_verify: [
       { rule_id: "NEW_DOMAIN", title: "Domain was registered very recently", reason: "Not yet." },

@@ -79,6 +79,32 @@ export function ReportDetails({ report }: { report: Report }) {
         </section>
       )}
 
+      {report.info_notes.length > 0 && (
+        <section aria-labelledby="notes-heading">
+          <h2 id="notes-heading" className="mb-2 text-xl font-semibold">
+            Good to know
+          </h2>
+          <p className="mb-2 text-sm text-muted">
+            These are not warning signs and add no points to the risk level.
+          </p>
+          <ul className="flex flex-col gap-3">
+            {report.info_notes.map((note) => (
+              <li key={note.rule_id} className="rounded border border-slate-300 bg-white p-3">
+                <p className="font-semibold">{note.title}</p>
+                <ul className="mt-2 flex flex-col gap-1">
+                  {note.evidence.map((ev) => (
+                    <li key={`${ev.start}-${ev.end}`} className="text-sm">
+                      <span className="sr-only">Quoted from the message: </span>
+                      <q>{ev.quote}</q>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section aria-labelledby="steps-heading">
         <h2 id="steps-heading" className="mb-2 text-xl font-semibold">
           What to do next

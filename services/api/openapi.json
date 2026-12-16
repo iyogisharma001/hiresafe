@@ -341,7 +341,8 @@
               "critical",
               "high",
               "medium",
-              "low"
+              "low",
+              "info"
             ],
             "title": "Severity",
             "type": "string"
@@ -426,6 +427,14 @@
               }
             ],
             "title": "Follow Up Note"
+          },
+          "info_notes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "title": "Info Notes",
+            "type": "array"
           },
           "language": {
             "enum": [

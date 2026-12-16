@@ -146,3 +146,38 @@ test("the no-fee-information note is shown once, even when it is also the summar
   );
   expect(screen.getByText(note)).toBeDefined();
 });
+
+const BOND_NOTE =
+  "This offer has a bond or repayment condition. Check the amount and duration before accepting.";
+
+test("a bond note is shown under Good to know, apart from the warning signs", () => {
+  const quote = "You must sign a service bond of 2 years.";
+  const report = makeReport({
+    level: "not_enough_information",
+    level_label: "Not enough information",
+    reasons: [],
+    masked_text: quote,
+    info_notes: [
+      {
+        rule_id: "BOND_OR_PENALTY",
+        severity: "info",
+        points: 0,
+        title: BOND_NOTE,
+        explanation: "",
+        evidence: [{ quote, start: 0, end: quote.length, source: "pattern" }],
+      },
+    ],
+  });
+  const { container } = render(<ReportDetails report={report} />);
+  expect(screen.getByRole("heading", { name: "Good to know" })).toBeDefined();
+  expect(screen.getByText(BOND_NOTE)).toBeDefined();
+  expect(screen.getByText(/add no points/)).toBeDefined();
+  expect(screen.queryByRole("heading", { name: "Why" })).toBeNull();
+  // A note is not a warning sign, so its line is not highlighted as a concern.
+  expect(container.querySelectorAll("mark").length).toBe(0);
+});
+
+test("no Good to know section without notes", () => {
+  render(<ReportDetails report={makeReport()} />);
+  expect(screen.queryByRole("heading", { name: "Good to know" })).toBeNull();
+});
