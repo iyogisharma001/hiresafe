@@ -232,3 +232,7 @@ Small decisions made while building, with the reason. Newest last.
 64. **Held-out exposed a bug.** While checking levels, held-out `pay-h02` jumped to High because "pay" matched inside
     "payment". The fix (whole-word prepay verbs) is general, not specific to that example; with it, `pay-h02` is back
     to "Not enough information". Recorded so the held-out result is read with that in mind.
+65. **Fifteen genuine job lines, run once; two known false alarms kept as strict xfail tests**
+    (`tests/test_genuine_job_lines.py`): automation scripts that "enter … CVV" on a checkout page (ASKS_SECRET: the
+    actor check doesn't treat scripts or tests as the actor) and "the company pays the registration fee" next to a
+    stipend amount (PAY_BEFORE_JOIN: the employer-pays check doesn't recognise "pays"). Not fixed yet.
