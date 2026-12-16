@@ -220,3 +220,15 @@ Small decisions made while building, with the reason. Newest last.
 62. **"top up" left out of the prepay words.** It appears in held-out example `pay-h02`, which the author wrote and
     had seen. With it, that example would have moved to High; without it, it stays "Not enough information". Add
     "top up" only with a new tuning example.
+63. **Scam rules fire only when the candidate is asked to act.** A shared check (`candidate_acts`) rejects a verb
+    when customers, users, clients or similar third parties appear in the 8 words before it, when a relative word
+    (where, that, who, jahan, jo, जहां, जो) follows such a party, or when the verb sits in a relative clause after a
+    build verb ("build a form where you enter a password"). It applies to ASKS_SECRET (both paths), EARLY_ID_DOCS,
+    TASK_EARNING and BUY_EQUIPMENT. A typed secret must also be the verb's object: within 4 words and the same
+    clause. Unlocking needs the payment to be for unlocking tasks ("deposit … to unlock … tasks", "… tasks unlock
+    ke liye … jama"); "pay", "level" and "upgrade" in one sentence are not enough. Reviews for the company's own
+    blog or site are normal content work. Only the company providing the equipment cancels BUY_EQUIPMENT; a refund
+    promise does not.
+64. **Held-out exposed a bug.** While checking levels, held-out `pay-h02` jumped to High because "pay" matched inside
+    "payment". The fix (whole-word prepay verbs) is general, not specific to that example; with it, `pay-h02` is back
+    to "Not enough information". Recorded so the held-out result is read with that in mind.
