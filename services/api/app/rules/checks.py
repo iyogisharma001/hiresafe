@@ -803,10 +803,11 @@ _NO_VALUE = _rx(r"^(?:no|none|nil|na|n/a|not applicable|nahi|nahin|नहीं|
 
 # Leaving early costs the candidate money: a bond condition, not a fee to join.
 _LEAVE_EARLY = _rx(
-    r"\b(?:resign\w*|leave|leaving|quit\w*|exit\w*|chhod\w*)\b.{0,40}?\b(?:within|before|andar)\b"
+    r"\b(?:resign\w*|leave|leaving|quit\w*|exit\w*|terminat\w*|chhod\w*)\b.{0,40}?"
+    r"\b(?:within|before|andar)\b"
     r"|\b(?:within|before)\b.{0,30}?\b(?:resign\w*|leave|leaving|quit\w*)\b"
-    r"|\b(?:andar|pehle)\b.{0,20}?\b(?:resign|chhod\w*)"
-    r"|(?:भीतर|पहले|अंदर).{0,30}?(?:इस्तीफा|छोड़)"
+    r"|\b(?:andar|pehle)\b.{0,30}?\b(?:resign|terminat\w*|chhod\w*)"
+    r"|(?:भीतर|पहले|अंदर).{0,30}?(?:इस्तीफा|छोड़|सेवा\s+समाप्त|नौकरी\s+समाप्त)"
 )
 _LEAVE_COST = _rx(
     r"\b(?:liable to pay|have to pay|must pay|will pay|shall pay|pay back|repay|"
