@@ -6,7 +6,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-Severity = Literal["critical", "high", "medium", "low"]
+# "info": a note with 0 points that never changes the level.
+Severity = Literal["critical", "high", "medium", "low", "info"]
 
 RULESET_PATH = Path(__file__).with_name("ruleset.toml")
 

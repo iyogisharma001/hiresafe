@@ -771,6 +771,36 @@ def buy_equipment(ctx: Context) -> list[Span]:
     return hits
 
 
+# --- BOND_OR_PENALTY (information note, 0 points) ------------------------------------------
+
+_BOND = _rx(
+    r"\b(?:service|employment|training|job)\s+bond\b|\bbond\s+(?:of|for|period|amount|agreement|"
+    r"duration)\b|\bsign\s+(?:a|the)\s+bond\b|\b(?:\d+|ek|do|teen)\s*(?:years?|months?|saal|mahine)"
+    r"\s+(?:ka\s+)?bond\b"
+    r"|\b(?:repay|pay back|return)\s+(?:the\s+|your\s+)?(?:training|joining|relocation|onboarding|"
+    r"certification)\s+(?:costs?|fees?|bonus|amount|expenses)\b"
+    r"|\b(?:joining bonus|training cost|relocation bonus)\s+(?:will|shall|may)\s+be\s+"
+    r"(?:recovered|deducted|clawed back)\b"
+    r"|\b(?:penalty|liquidated damages|claw\s?back)\b"
+    r"|\b(?:kharcha|paisa|paise|amount)\s+wapas\s+(?:dena|karna|lautana)\b"
+    r"|बॉन्ड|बांड|जुर्माना|हर्जाना|(?:खर्च|राशि|पैसे|रकम)\s+(?:\S+\s+){0,2}(?:लौटाना|लौटानी|वापस\s+करना)"
+)
+
+
+def bond_or_penalty(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    for sentence in ctx.sentences:
+        t = sentence.text
+        if is_warning(t):
+            continue
+        if any(
+            not negated_around(t, m.start(), m.end(), hindi_after_words=3)
+            for m in _BOND.finditer(t)
+        ):
+            hits.append(sentence)
+    return hits
+
+
 RULE_CHECKS: dict[str, RuleCheck] = {
     "PAY_BEFORE_JOIN": pay_before_join,
     "ASKS_SECRET": asks_secret,
@@ -782,4 +812,5 @@ RULE_CHECKS: dict[str, RuleCheck] = {
     "CHAT_ONLY": chat_only,
     "TASK_EARNING": task_earning,
     "BUY_EQUIPMENT": buy_equipment,
+    "BOND_OR_PENALTY": bond_or_penalty,
 }
