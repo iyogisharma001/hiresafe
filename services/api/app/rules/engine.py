@@ -5,7 +5,7 @@ from typing import Literal
 
 from app.extraction.entities import Entity
 from app.llm.schemas import Extraction
-from app.rules.checks import RULE_CHECKS, Context, fee_mentioned
+from app.rules.checks import RULE_CHECKS, Context, fee_mentioned, leaving_early_penalty
 from app.rules.config import Ruleset
 from app.rules.text import Span, is_warning
 
@@ -43,6 +43,11 @@ def possible_payment(ctx: Context, pattern_payments: list[Span]) -> list[Span]:
         span = Span(claim.quote, offset, offset + len(claim.quote))
         sentences = [s for s in ctx.sentences if s.start <= offset < s.end]
         if is_warning(claim.quote) or any(is_warning(s.text) for s in sentences):
+            continue
+        # A penalty for leaving early belongs to BOND_OR_PENALTY, not POSSIBLE_PAYMENT.
+        if leaving_early_penalty(claim.quote) or any(
+            leaving_early_penalty(s.text) for s in sentences
+        ):
             continue
         if _overlaps(span, pattern_payments):
             continue

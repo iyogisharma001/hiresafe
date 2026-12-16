@@ -26,10 +26,23 @@ _COMPENSATION = re.compile(
 )
 
 
+# A fee word between the pay word and the amount means the amount is a fee after all.
+_FEE_AFTER_PAY = re.compile(
+    r"(?i)\b(?:fees?|deposit|charges?|registration|kit|course|training cost)\b|शुल्क|फीस|जमा"
+)
+_CLAUSE_BREAK = re.compile(r"[.;!?।]")
+
+
 def _amount_is_compensation(quote: str, start: int, end: int) -> bool:
     before = " ".join(quote[:start].split()[-4:])
     after = " ".join(quote[end:].split()[:3])
-    return bool(_COMPENSATION.search(before) or _COMPENSATION.search(after))
+    if _COMPENSATION.search(before) or _COMPENSATION.search(after):
+        return True
+    # "Fixed pay for the first 6 months: 20,000 INR", "Insurance (family floater) cover of
+    # INR 3 lakhs": a pay word earlier in the same clause, with no fee word after it.
+    clause = _CLAUSE_BREAK.split(quote[:start])[-1]
+    pay_words = list(_COMPENSATION.finditer(clause))
+    return bool(pay_words) and not _FEE_AFTER_PAY.search(clause[pay_words[-1].end() :])
 
 
 def payment_claim_ok(claim: PaymentClaim, text: str) -> bool:
