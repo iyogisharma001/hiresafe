@@ -35,7 +35,7 @@ def create_app(job_queue: JobQueue | None = None) -> FastAPI:
         allow_origins=settings.cors_origin_list,
         allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type", "X-Deletion-Token"],
-        expose_headers=["X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
     app.add_middleware(RequestIdMiddleware)
     install_error_handlers(app)

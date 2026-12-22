@@ -75,6 +75,10 @@ def client(session_factory: sessionmaker[Session], queue: RecordingQueue) -> Ite
         with session_factory() as session:
             yield session
 
+    # Every test starts with unused rate limits.
+    with session_factory() as session:
+        session.execute(text("DELETE FROM rate_limits"))
+        session.commit()
     app = create_app(job_queue=queue)
     app.dependency_overrides[get_session] = override_session
     with TestClient(app) as test_client:

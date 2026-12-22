@@ -1,8 +1,9 @@
 """Application settings, read from environment variables (see .env.example)."""
 
 from functools import lru_cache
+from ipaddress import IPv4Network, IPv6Network, ip_network
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,7 +12,7 @@ class Settings(BaseSettings):
 
     environment: str = "development"
     # SQLAlchemy URL using the psycopg 3 driver.
-    database_url: str = "postgresql+psycopg://hiresafe:hiresafe@localhost:5435/hiresafe"
+    database_url: str = "postgresql+psycopg://hiresafe:hiresafe@127.0.0.1:5435/hiresafe"
     # Comma-separated list of origins allowed to call the API from a browser.
     cors_origins: str = "http://localhost:3000"
     # "fake" (default, no key, no cost) or "anthropic" (Anthropic Haiku 5.5). The real provider needs
@@ -27,8 +28,41 @@ class Settings(BaseSettings):
     llm_breaker_pause_s: float = 600.0
     # Reports record an expiry date; the cleanup job that enforces it arrives in M2.
     report_retention_days: int = 30
+    # Rate limits (decision 75). Per IP unless the name says "site".
+    rate_limit_checks_per_hour: int = 20
+    rate_limit_checks_per_day: int = 60
+    rate_limit_site_checks_per_day: int = 500
+    rate_limit_feedback_per_hour: int = 20
+    rate_limit_deletes_per_hour: int = 30
+    rate_limit_reads_per_minute: int = 240
+    # Key for hashing client IPs. Production needs its own long random value.
+    rate_limit_secret: SecretStr = SecretStr("development-only")
+    # The one header the hosting proxy sets with the visitor's IP ("X-Real-IP" on Railway), and the
+    # comma-separated networks that proxy connects from. The header is ignored for anyone else.
+    client_ip_header: str = ""
+    trusted_proxy_cidrs: str = ""
     max_offer_chars: int = 20_000
     min_offer_chars: int = 20
+
+    @field_validator("client_ip_header")
+    @classmethod
+    def _header_clients_cannot_extend(cls, value: str) -> str:
+        if value.strip().lower() in {"x-forwarded-for", "forwarded"}:
+            raise ValueError("CLIENT_IP_HEADER must be a header the proxy overwrites, not a list.")
+        return value.strip()
+
+    @field_validator("trusted_proxy_cidrs")
+    @classmethod
+    def _valid_networks(cls, value: str) -> str:
+        for part in filter(None, (p.strip() for p in value.split(","))):
+            if ip_network(part).prefixlen == 0:
+                raise ValueError("TRUSTED_PROXY_CIDRS must not cover the whole internet.")
+        return value
+
+    @property
+    def trusted_proxy_networks(self) -> list[IPv4Network | IPv6Network]:
+        parts = (part.strip() for part in self.trusted_proxy_cidrs.split(","))
+        return [ip_network(part) for part in parts if part]
 
     @property
     def cors_origin_list(self) -> list[str]:
