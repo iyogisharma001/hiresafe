@@ -1,0 +1,75 @@
+# The production images with production settings: Postgres, the API (with the worker inside, as on
+# Railway Free) and the website. Use it to try a release on this computer before deploying.
+# Every secret is required; there are no defaults. Guide: docs/DEPLOY.md.
+name: hiresafe-prod
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hiresafe
+      POSTGRES_PASSWORD: ${PROD_POSTGRES_PASSWORD:?set a long random password}
+      POSTGRES_DB: hiresafe
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hiresafe -d hiresafe"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./services/api
+    image: hiresafe-api:prod
+    restart: unless-stopped
+    # Railway Free gives each service 0.5 GB.
+    mem_limit: 512m
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql://hiresafe:${PROD_POSTGRES_PASSWORD}@db:5432/hiresafe
+      CORS_ORIGINS: ${PROD_WEB_URL:?for example https://hiresafe.example}
+      RATE_LIMIT_SECRET: ${PROD_RATE_LIMIT_SECRET:?set at least 32 random characters}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
+      RATE_LIMIT_CHECKS_PER_HOUR: ${RATE_LIMIT_CHECKS_PER_HOUR:-20}
+      RATE_LIMIT_CHECKS_PER_DAY: ${RATE_LIMIT_CHECKS_PER_DAY:-60}
+      RATE_LIMIT_SITE_CHECKS_PER_DAY: ${RATE_LIMIT_SITE_CHECKS_PER_DAY:-500}
+      # Launch without AI (docs/DECISIONS.md, 72). The daily cap stays on either way.
+      LLM_PROVIDER: fake
+      LLM_DAILY_CAP_USD: "0.25"
+      RUN_WORKER_IN_API: "true"
+      MIGRATE_ON_START: "true"
+    ports:
+      - "127.0.0.1:${PROD_API_PORT:-8100}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_URL: ${PROD_API_URL:?for example https://api.hiresafe.example}
+        NEXT_PUBLIC_LLM_PROVIDER: fake
+    image: hiresafe-web:prod
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:${PROD_WEB_PORT:-3100}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pgdata:

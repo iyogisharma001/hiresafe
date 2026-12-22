@@ -23,6 +23,13 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Database backups hold masked reports.
+backups/
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/
+
 # Real evaluation examples stay local unless you decide to commit them.
 evals/data/real/
 

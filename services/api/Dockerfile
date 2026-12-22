@@ -14,4 +14,6 @@ COPY --chown=app:app app ./app
 USER app
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Uses PORT if the host sets it. MIGRATE_ON_START and RUN_WORKER_IN_API are explained in
+# .env.example.
+CMD ["python", "-m", "app.start"]

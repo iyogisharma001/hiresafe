@@ -1,7 +1,9 @@
-.venv
-__pycache__
-.pytest_cache
-.mypy_cache
-.ruff_cache
-tests
-.env
+# Only the files named here can enter the image.
+*
+!requirements.lock
+!alembic.ini
+!alembic/**
+!app/**
+**/__pycache__
+**/*.jsonl
+**/.env*

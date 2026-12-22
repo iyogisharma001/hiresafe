@@ -1,5 +1,14 @@
-node_modules
-.next
-npm-debug.log*
-.env*
-!.env.example
+# Only the files named here can enter the build.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!security-headers.ts
+!tsconfig.json
+!public/**
+!src/**
+**/*.test.ts
+**/*.test.tsx
+src/test
+**/*.jsonl
+**/.env*
