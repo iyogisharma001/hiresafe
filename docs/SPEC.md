@@ -103,8 +103,15 @@ Each rule has a stable ID, severity, points, plain-language reason, evidence req
 | FEE_MENTIONED | The program charges a fee but gives no amount ("fee: applicable", "a nominal fee applies", "fees after registration", "x% off the course fee"); worded "This program charges a fee but doesn't say how much. Ask before you register." | Medium | 20 | M1.6 |
 | TASK_EARNING | Paid per like, review, rating, subscription or task, or daily for them, or asked to prepay to unlock tasks | Critical | 100 | scam1 |
 | BUY_EQUIPMENT | Must buy a laptop or kit from a vendor or link the sender chooses, even without an amount or with a refund promise | Critical | 100 | scam1 |
+| BOND_OR_PENALTY | Information note, not a warning sign: a service bond or agreement, a "Bond or Service Contract" field with a duration or amount (same line or next line), a recoverable joining bonus, or a payment for leaving early. Worded "This offer has a bond or repayment condition. Check the amount and duration before accepting." Not for "No service bond", "Bond: No", unticked checkboxes, a heading with no value, or financial bonds. Shown under "Good to know" | Info | 0 | campus1 |
 
 Until its milestone, a rule is reported as "could not verify" and adds 0 points.
+
+Information notes (severity "info") never change the level, points or summary.
+
+A penalty for leaving early ("if you resign within 12 months, you are liable to pay Rs 1,00,000") is BOND_OR_PENALTY, never PAY_BEFORE_JOIN or POSSIBLE_PAYMENT. Pay, stipend, CTC, bonus or insurance cover is never accepted as the candidate paying, even when the amount comes later in the same clause ("Fixed pay for the first 6 months: 20,000 INR").
+
+Students never see findings from the fake LLM: with `LLM_PROVIDER=fake`, reports are rules only. The fake stays for tests and evaluations.
 
 PAY_BEFORE_JOIN stays Critical and fires only from the pattern rules. POSSIBLE_PAYMENT fires only from a verified LLM payment claim the patterns did not find. If both find the same payment, only PAY_BEFORE_JOIN counts. This split will be reviewed after testing on real offers.
 

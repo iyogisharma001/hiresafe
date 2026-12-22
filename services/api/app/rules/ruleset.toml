@@ -1,6 +1,6 @@
 # HireSafe ruleset. Change points or thresholds only here, and bump the version when you do.
 # The version is stored with every report.
-version = "2026.12-scam1"
+version = "2026.12-campus1"
 
 [thresholds]
 # High: any Critical rule, or total >= high_points with >= 1 High rule or >= 2 Medium rules.
@@ -112,6 +112,13 @@ points = 100
 active = true
 title = "Asks you to buy equipment from a seller they choose"
 explanation = "Genuine employers provide work equipment or let you use your own. Being told to buy a laptop or kit from their vendor or link, even with a promise of a refund, is a common way to take money."
+
+[rules.BOND_OR_PENALTY]
+severity = "info"
+points = 0
+active = true
+title = "This offer has a bond or repayment condition. Check the amount and duration before accepting."
+explanation = "Some employers ask you to stay for a fixed time or repay training or joining costs if you leave early. This is information, not a warning sign on its own."
 
 [unreal_pay]
 # Pay at or above these amounts (in rupees) counts as unusually high.

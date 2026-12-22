@@ -19,3 +19,10 @@ def get_llm_client(settings: Settings) -> LLMClient:
             max_output_tokens=settings.llm_max_output_tokens,
         )
     raise ValueError(f"Unsupported LLM_PROVIDER: {settings.llm_provider!r}")
+
+
+def student_facing_llm(settings: Settings) -> LLMClient | None:
+    """The LLM used for students' reports. The fake is for tests only: students get rules only."""
+    if settings.llm_provider == "fake":
+        return None
+    return get_llm_client(settings)

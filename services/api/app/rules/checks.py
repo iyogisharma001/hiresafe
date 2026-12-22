@@ -287,7 +287,8 @@ def has_payment_request(text: str) -> bool:
 def pay_before_join(ctx: Context) -> list[Span]:
     hits: list[Span] = []
     for sentence in ctx.sentences:
-        if is_warning(sentence.text):
+        # A penalty for leaving early is BOND_OR_PENALTY, not a fee to join.
+        if is_warning(sentence.text) or leaving_early_penalty(sentence.text):
             continue
         for unit in split_units(sentence):
             if payment_mentions(unit.text):
@@ -771,6 +772,99 @@ def buy_equipment(ctx: Context) -> list[Span]:
     return hits
 
 
+# --- BOND_OR_PENALTY (information note, 0 points) ------------------------------------------
+
+# A bond as a contract, never a financial bond ("bond markets", "बॉन्ड बाज़ार").
+_NOT_FINANCIAL = r"(?!\s*(?:markets?|yields?|funds?|prices?|trading|portfolios?|बाज़ार|बाजार))"
+_BOND = _rx(
+    r"\b(?:service|employment|training|job)\s+bond\b"
+    + _NOT_FINANCIAL
+    + r"|\bbond\s+(?:of|for|period|amount|agreement|duration)\b|\bsign\s+(?:a|the)\s+bond\b"
+    r"|\b(?:\d+|ek|do|teen)\s*(?:years?|months?|saal|mahine)\s+(?:ka\s+)?bond\b"
+    r"|\bservice\s+(?:agreement|contract)\b"
+    r"|\b(?:repay|pay back|return)\s+(?:the\s+|your\s+)?(?:training|joining|relocation|onboarding|"
+    r"certification)\s+(?:costs?|fees?|bonus|amount|expenses)\b"
+    r"|\b(?:joining bonus|sign[- ]on bonus|training cost|relocation bonus)"
+    r"\s+(?:is|are|will|shall|may)\s+(?:be\s+)?(?:recoverable|recovered|deducted|clawed back)\b"
+    r"|\b(?:joining|relocation)\s+bonus\s+wapas\s+(?:dena|karna|lautana)\b"
+    r"|\b(?:penalty|liquidated damages|claw\s?back)\b"
+    r"|\b(?:kharcha|paisa|paise|amount)\s+wapas\s+(?:dena|karna|lautana)\b"
+    r"|(?:बॉन्ड|बांड)" + _NOT_FINANCIAL + r"|सेवा\s+अनुबंध|जुर्माना|हर्जाना"
+    r"|(?:खर्च|राशि|पैसे|रकम|बोनस)\s+(?:\S+\s+){0,2}(?:लौटाना|लौटानी|वापस\s+करना)"
+)
+
+# "Bond or Service Contract Details: 2 years - 300000". The value decides; "No" means no bond.
+_BOND_LABEL = _rx(
+    r"^\s*(?:(?:service\s+)?bond(?:\s+(?:or|ya|/)\s+service\s+(?:contract|agreement))?"
+    r"|service\s+(?:agreement|contract)|(?:सेवा\s+)?(?:बॉन्ड|बांड)(?:\s+या\s+सेवा\s+अनुबंध)?"
+    r"|सेवा\s+अनुबंध)(?:\s+details|\s+विवरण)?\s*(?:[:\-\u2013]\s*(?P<value>.*?))?\s*[.।]?\s*$"
+)
+_NO_VALUE = _rx(r"^(?:no|none|nil|na|n/a|not applicable|nahi|nahin|नहीं|लागू नहीं|कोई नहीं)\.?$")
+
+# Leaving early costs the candidate money: a bond condition, not a fee to join.
+_LEAVE_EARLY = _rx(
+    r"\b(?:resign\w*|leave|leaving|quit\w*|exit\w*|terminat\w*|chhod\w*)\b.{0,40}?"
+    r"\b(?:within|before|andar)\b"
+    r"|\b(?:within|before)\b.{0,30}?\b(?:resign\w*|leave|leaving|quit\w*)\b"
+    r"|\b(?:andar|pehle)\b.{0,30}?\b(?:resign|terminat\w*|chhod\w*)"
+    r"|(?:भीतर|पहले|अंदर).{0,30}?(?:इस्तीफा|छोड़|सेवा\s+समाप्त|नौकरी\s+समाप्त)"
+)
+_LEAVE_COST = _rx(
+    r"\b(?:liable to pay|have to pay|must pay|will pay|shall pay|pay back|repay|"
+    r"dene honge|dena hoga|dena padega|bharna hoga)\b"
+    r"|देने\s+होंगे|देना\s+होगा|देना\s+पड़ेगा|चुकाने\s+होंगे|भरने\s+होंगे"
+)
+
+
+def leaving_early_penalty(text: str) -> bool:
+    """True for "If you resign within 12 months, you are liable to pay Rs 1,00,000"."""
+    return bool(_LEAVE_EARLY.search(text) and _LEAVE_COST.search(text))
+
+
+_DURATION_OR_AMOUNT = _rx(r"\d|\b(?:years?|months?|saal|mahine)\b|साल|महीने")
+_TICKED = re.compile("[\u2611\u2612\u2713\u2714\u2705]")
+
+
+def _bond_value_given(value: str) -> bool:
+    """A same-line value: "2 years - 300000" counts; "No", or boxes nobody ticked, do not."""
+    if not value or _NO_VALUE.match(value):
+        return False
+    return not ("\u2610" in value and not _TICKED.search(value))
+
+
+def bond_or_penalty(ctx: Context) -> list[Span]:
+    hits: list[Span] = []
+    sentences = ctx.sentences
+    for i, sentence in enumerate(sentences):
+        t = sentence.text
+        if is_warning(t):
+            continue
+        label = _BOND_LABEL.match(t)
+        if label is not None:
+            # A heading alone ("Service Bond") says nothing unless the next line gives a
+            # duration or an amount; a value of "No" means no bond.
+            value = (label.group("value") or "").strip()
+            if value:
+                if _bond_value_given(value):
+                    hits.append(sentence)
+            elif i + 1 < len(sentences):
+                nxt = sentences[i + 1]
+                if (
+                    "\n" in ctx.text[sentence.end : nxt.start]
+                    and _BOND_LABEL.match(nxt.text) is None
+                    and _DURATION_OR_AMOUNT.search(nxt.text)
+                    and not _NO_VALUE.match(nxt.text.strip())
+                ):
+                    hits.append(Span(ctx.text[sentence.start : nxt.end], sentence.start, nxt.end))
+            continue
+        if leaving_early_penalty(t) or any(
+            not negated_around(t, m.start(), m.end(), hindi_after_words=3)
+            for m in _BOND.finditer(t)
+        ):
+            hits.append(sentence)
+    return hits
+
+
 RULE_CHECKS: dict[str, RuleCheck] = {
     "PAY_BEFORE_JOIN": pay_before_join,
     "ASKS_SECRET": asks_secret,
@@ -782,4 +876,5 @@ RULE_CHECKS: dict[str, RuleCheck] = {
     "CHAT_ONLY": chat_only,
     "TASK_EARNING": task_earning,
     "BUY_EQUIPMENT": buy_equipment,
+    "BOND_OR_PENALTY": bond_or_penalty,
 }

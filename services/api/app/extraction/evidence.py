@@ -2,8 +2,11 @@
 
 Every claim's quote must appear exactly in the text. Payment claims have extra checks: payer and
 receiver must differ; an amount must appear inside the quote; a claim without an amount must quote
-a clear fee or payment request. Failing claims are dropped and counted, never repaired.
+a clear fee or payment request; and pay, stipend, CTC, bonus or insurance cover is never accepted as
+the candidate paying. Failing claims are dropped and counted, never repaired.
 """
+
+import re
 
 from app.extraction.entities import find_amounts
 from app.llm.schemas import Claim, Extraction, PaymentClaim
@@ -14,13 +17,49 @@ def _ok(claim: Claim, text: str) -> bool:
     return bool(claim.quote.strip()) and claim.quote in text
 
 
+# Money the employer pays or provides: never the candidate paying, whatever a model claims.
+_COMPENSATION = re.compile(
+    r"(?i)\b(?:fixed pay|variable pay|base pay|gross pay|net pay|take[- ]home|in[- ]hand|ctc|"
+    r"cost to company|stipends?|salary|salaries|wages?|package|bonus(?:es)?|incentives?|"
+    r"allowances?|lpa|per annum|insurance|health cover|medical cover|gratuity|provident fund|"
+    r"reimburs\w*)\b|वेतन|स्टाइपेंड|सैलरी|पैकेज|बोनस|बीमा"
+)
+
+
+# A fee word between the pay word and the amount means the amount is a fee after all.
+_FEE_AFTER_PAY = re.compile(
+    r"(?i)\b(?:fees?|deposit|charges?|registration|kit|course|training cost)\b|शुल्क|फीस|जमा"
+)
+_CLAUSE_BREAK = re.compile(r"[.;!?।]")
+
+
+def _amount_is_compensation(quote: str, start: int, end: int) -> bool:
+    before = " ".join(quote[:start].split()[-4:])
+    after = " ".join(quote[end:].split()[:3])
+    if _COMPENSATION.search(before) or _COMPENSATION.search(after):
+        return True
+    # "Fixed pay for the first 6 months: 20,000 INR", "Insurance (family floater) cover of
+    # INR 3 lakhs": a pay word earlier in the same clause, with no fee word after it.
+    clause = _CLAUSE_BREAK.split(quote[:start])[-1]
+    pay_words = list(_COMPENSATION.finditer(clause))
+    return bool(pay_words) and not _FEE_AFTER_PAY.search(clause[pay_words[-1].end() :])
+
+
 def payment_claim_ok(claim: PaymentClaim, text: str) -> bool:
     if not claim.quote.strip() or claim.quote not in text:
         return False
     if claim.payer != "unclear" and claim.payer == claim.receiver:
         return False
+    candidate_pays = claim.payer == "candidate"
+    if candidate_pays and _COMPENSATION.search(claim.reason):
+        return False
     if claim.amount_inr is not None:
-        return any(a.value == claim.amount_inr for a in find_amounts(claim.quote))
+        matches = [a for a in find_amounts(claim.quote) if a.value == claim.amount_inr]
+        if candidate_pays:
+            matches = [
+                a for a in matches if not _amount_is_compensation(claim.quote, a.start, a.end)
+            ]
+        return bool(matches)
     return has_payment_request(claim.quote)
 
 

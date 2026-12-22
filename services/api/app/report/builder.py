@@ -179,6 +179,24 @@ def build_report(
     fee_unknown: bool = False,
 ) -> Report:
     fee_note = FEE_NOTE if fee_unknown else None
+    info_hits = [h for h in hits if ruleset.rules[h.rule_id].severity == "info"]
+    hits = [h for h in hits if ruleset.rules[h.rule_id].severity != "info"]
+
+    def to_reason(hit: RuleHit) -> Reason:
+        rule = ruleset.rules[hit.rule_id]
+        return Reason(
+            rule_id=hit.rule_id,
+            severity=rule.severity,
+            points=rule.points,
+            title=rule.title,
+            explanation=rule.explanation,
+            evidence=[
+                Evidence(quote=s.text, start=s.start, end=s.end, source=hit.source)
+                for s in hit.evidence
+            ],
+        )
+
+    info_notes = [to_reason(h) for h in info_hits]
     reasons = [
         Reason(
             rule_id=hit.rule_id,
@@ -224,12 +242,13 @@ def build_report(
         partial_reason=partial_reason if partial else None,
         analysis_mode=(
             "rules_only"
-            if partial
+            if partial or reader == "none"
             else "test_reader_and_rules"
             if reader == "fake"
             else "ai_and_rules"
         ),
         reasons=reasons,
+        info_notes=info_notes,
         checked=CHECKED,
         could_not_verify=not_verified,
         next_steps=_next_steps(score.level),

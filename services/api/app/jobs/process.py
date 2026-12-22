@@ -20,7 +20,7 @@ Outcome = Literal["missing", "already_finished", "partial", "complete", "failed"
 def process_check(
     check_id: uuid.UUID,
     session_factory: sessionmaker[Session],
-    llm: LLMClient,
+    llm: LLMClient | None,
     guard: Guard | None = None,
 ) -> Outcome:
     with session_factory() as session:
