@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
+from starlette.types import ASGIApp
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +61,11 @@ class ApiError(Exception):
 
 
 class RequestIdMiddleware(BaseHTTPMiddleware):
-    """Gives every request a random ID, returned in the X-Request-ID header."""
+    """Gives every request a random ID (X-Request-ID) and every response secure headers."""
+
+    def __init__(self, app: ASGIApp, https_only: bool = False) -> None:
+        super().__init__(app)
+        self.https_only = https_only
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         # We generate our own ID instead of trusting a client-supplied one.
@@ -71,6 +76,12 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("X-Frame-Options", "DENY")
+        if request.url.path not in {"/docs", "/redoc"}:
+            response.headers.setdefault(
+                "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"
+            )
+        if self.https_only:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         return response
 
 

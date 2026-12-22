@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import checks, health
+from app.api import checks, health, status
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import get_settings
 from app.core.errors import RequestIdMiddleware, install_error_handlers
 from app.jobs.queue import JobQueue
@@ -35,7 +36,15 @@ def create_app(job_queue: JobQueue | None = None) -> FastAPI:
             else:
                 yield
 
-    app = FastAPI(title="HireSafe API", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(
+        title="HireSafe API",
+        version="0.3.0",
+        lifespan=lifespan,
+        # The interactive docs are for development only.
+        openapi_url=None if settings.is_production else "/openapi.json",
+    )
+    # The last one added runs first: request ID and headers, then CORS, then the size limit.
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -43,10 +52,11 @@ def create_app(job_queue: JobQueue | None = None) -> FastAPI:
         allow_headers=["Content-Type", "X-Deletion-Token"],
         expose_headers=["X-Request-ID", "Retry-After"],
     )
-    app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(RequestIdMiddleware, https_only=settings.is_production)
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(checks.router)
+    app.include_router(status.router)
     return app
 
 

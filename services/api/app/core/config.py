@@ -2,13 +2,20 @@
 
 from functools import lru_cache
 from ipaddress import IPv4Network, IPv6Network, ip_network
+from typing import Self
+from urllib.parse import urlsplit
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        # Errors at startup go to the logs, and must not print passwords.
+        hide_input_in_errors=True,
+    )
 
     environment: str = "development"
     # SQLAlchemy URL using the psycopg 3 driver.
@@ -26,6 +33,8 @@ class Settings(BaseSettings):
     llm_total_timeout_s: float = 20.0
     llm_breaker_failures: int = 5
     llm_breaker_pause_s: float = 600.0
+    # Apply database migrations when the container starts (app.start).
+    migrate_on_start: bool = False
     # Run the job worker, with its periodic tasks, inside the API process (decision 78).
     run_worker_in_api: bool = False
     # The hourly retention task deletes reports this many days after they were made.
@@ -46,6 +55,15 @@ class Settings(BaseSettings):
     max_offer_chars: int = 20_000
     min_offer_chars: int = 20
 
+    @field_validator("database_url")
+    @classmethod
+    def _use_our_driver(cls, value: str) -> str:
+        """Hosting providers give postgres:// or postgresql://; we need the psycopg 3 driver."""
+        scheme, separator, rest = value.partition("://")
+        if separator and scheme in {"postgres", "postgresql"}:
+            return f"postgresql+psycopg://{rest}"
+        return value
+
     @field_validator("client_ip_header")
     @classmethod
     def _header_clients_cannot_extend(cls, value: str) -> str:
@@ -60,6 +78,30 @@ class Settings(BaseSettings):
             if ip_network(part).prefixlen == 0:
                 raise ValueError("TRUSTED_PROXY_CIDRS must not cover the whole internet.")
         return value
+
+    @model_validator(mode="after")
+    def _safe_in_production(self) -> Self:
+        """Refuse to start in production with settings that are only safe for development."""
+        if not self.is_production:
+            return self
+        if (urlsplit(self.database_url).password or "") in {"", "hiresafe", "change-me"}:
+            raise ValueError("DATABASE_URL needs a real password in production.")
+        if len(self.rate_limit_secret.get_secret_value()) < 32:
+            raise ValueError("RATE_LIMIT_SECRET needs at least 32 random characters in production.")
+        origins = [urlsplit(origin) for origin in self.cors_origin_list]
+        # Plain http is accepted only on this computer, to try the production images locally.
+        if not origins or any(
+            not o.hostname or (o.scheme != "https" and o.hostname not in {"localhost", "127.0.0.1"})
+            for o in origins
+        ):
+            raise ValueError("CORS_ORIGINS must be the website's https:// address in production.")
+        if self.client_ip_header and not self.trusted_proxy_networks:
+            raise ValueError("CLIENT_IP_HEADER does nothing without TRUSTED_PROXY_CIDRS.")
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
 
     @property
     def trusted_proxy_networks(self) -> list[IPv4Network | IPv6Network]:
