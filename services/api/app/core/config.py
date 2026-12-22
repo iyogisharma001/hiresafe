@@ -14,8 +14,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://hiresafe:hiresafe@localhost:5435/hiresafe"
     # Comma-separated list of origins allowed to call the API from a browser.
     cors_origins: str = "http://localhost:3000"
-    # "fake" (default, no key, no cost) or "anthropic" (Anthropic's Haiku 5.5 model). The real provider needs
-    # BOTH LLM_PROVIDER=anthropic and ANTHROPIC_API_KEY. Keep it off until decision 42 is met.
+    # "fake" (default, no key, no cost) or "anthropic" (Anthropic's Haiku 5.5 model).
+    # The real provider needs BOTH LLM_PROVIDER=anthropic and ANTHROPIC_API_KEY.
+    # Keep it off until decision 42 is met.
     llm_provider: str = "fake"
     anthropic_api_key: SecretStr | None = None
     llm_max_output_tokens: int = 2_000
