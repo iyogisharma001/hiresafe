@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core import client_ip as client_ip_module
 from app.core.client_ip import client_ip, rate_limit_subject
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import Limit, check_limits, format_retry_time
@@ -232,3 +233,22 @@ def test_ipv6_addresses_in_one_network_share_a_limit_and_nothing_readable_is_sto
     with session_factory() as session:
         rows = str(session.execute(text("SELECT * FROM rate_limits")).all())
     assert OUTSIDER not in rows
+
+
+def test_an_untrusted_proxy_is_named_once_in_the_log_but_a_visitor_never_is(
+    make_client: MakeClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The owner needs the proxy's network for TRUSTED_PROXY_CIDRS at the first deployment."""
+    client_ip_module.hint_untrusted_proxy.cache_clear()
+    trust = {"CLIENT_IP_HEADER": "X-Real-IP", "TRUSTED_PROXY_CIDRS": "192.0.2.0/24"}
+    public = "8.8.8.8"  # The test addresses above are not public ones.
+    outsider = make_client(public, **trust)
+    outsider.get("/v1/status", headers={"X-Real-IP": "198.51.100.1"})
+    assert "TRUSTED_PROXY_CIDRS" not in caplog.text
+    proxy = make_client(PROXY, **trust)
+    for _ in range(3):
+        proxy.get("/v1/status", headers={"X-Real-IP": "198.51.100.1"})
+    assert caplog.text.count("TRUSTED_PROXY_CIDRS") == 1
+    assert PROXY in caplog.text
+    assert public not in caplog.text
+    assert "198.51.100.1" not in caplog.text

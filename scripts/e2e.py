@@ -77,6 +77,7 @@ def main() -> None:
         run(sys.executable, "scripts/check_images.py", "hiresafe-api:prod", "hiresafe-web:prod")
         run(*COMPOSE, "up", "-d", "--wait", "--wait-timeout", "180")
         run(npx, "playwright", "test", cwd=ROOT / "apps/web")
+        run(sys.executable, "scripts/check_deploy.py", ENV["PROD_WEB_URL"], ENV["PROD_API_URL"])
         test_backup_and_restore()
         run("docker", "stats", "--no-stream", "--format", "{{.Name}} {{.MemUsage}}")
         print("\nE2E PASSED")

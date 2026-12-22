@@ -7,12 +7,16 @@ share a limit, but nobody can get around it.
 
 import hashlib
 import hmac
+import logging
 from collections.abc import Sequence
+from functools import lru_cache
 from ipaddress import IPv4Address, IPv6Address, IPv6Network, ip_address
 
 from starlette.requests import Request
 
 from app.core.config import Settings
+
+logger = logging.getLogger(__name__)
 
 
 def _parse(value: str) -> IPv4Address | IPv6Address | None:
@@ -41,7 +45,23 @@ def client_ip(peer: str, header_values: Sequence[str], settings: Settings) -> tu
 def request_client_ip(request: Request, settings: Settings) -> tuple[str, bool]:
     peer = request.client.host if request.client else ""
     name = settings.client_ip_header
-    return client_ip(peer, request.headers.getlist(name) if name else [], settings)
+    values = request.headers.getlist(name) if name else []
+    address, from_proxy = client_ip(peer, values, settings)
+    connected = _parse(peer)
+    # Hosting proxies connect from private addresses. A public one could be a visitor: never log it.
+    if values and not from_proxy and connected is not None and not connected.is_global:
+        hint_untrusted_proxy(str(connected))
+    return address, from_proxy
+
+
+@lru_cache(maxsize=1)
+def hint_untrusted_proxy(address: str) -> None:
+    """Tell the owner which network to trust. The cache keeps this to about one line per proxy."""
+    logger.warning(
+        "Ignored the client IP header: it came from %s, which TRUSTED_PROXY_CIDRS doesn't list. "
+        "If this is the hosting proxy, add its network (docs/DEPLOY.md).",
+        address,
+    )
 
 
 def rate_limit_subject(address: str, settings: Settings) -> str:
