@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, getCheck, type CheckResponse } from "@/lib/api/client";
 import { POLL_GIVE_UP_MS, isFinished, nextDelay } from "@/lib/poll";
+import { CopyReportLink } from "./CopyReportLink";
 import { DeleteCheckButton, FeedbackForm } from "./ReportActions";
 import { ReportDetails } from "./ReportDetails";
 
@@ -12,6 +13,7 @@ type ViewState =
   | { kind: "loading" }
   | { kind: "waiting"; status: string }
   | { kind: "done"; check: CheckResponse }
+  | { kind: "offline" }
   | { kind: "not_found" }
   | { kind: "timed_out" }
   | { kind: "error"; message: string };
@@ -25,6 +27,8 @@ export function ReportView() {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const started = Date.now();
+    // The message to show if we give up while the server can't be reached.
+    let offline: string | null = null;
 
     async function poll(attempt: number) {
       try {
@@ -34,6 +38,7 @@ export function ReportView() {
           setState({ kind: "done", check });
           return;
         }
+        offline = null;
         setState({ kind: "waiting", status: check.status });
       } catch (err) {
         if (cancelled) return;
@@ -46,9 +51,11 @@ export function ReportView() {
           setState({ kind: "error", message: err instanceof Error ? err.message : "Error" });
           return;
         }
+        offline = err.message;
+        setState({ kind: "offline" });
       }
       if (Date.now() - started > POLL_GIVE_UP_MS) {
-        setState({ kind: "timed_out" });
+        setState(offline ? { kind: "error", message: offline } : { kind: "timed_out" });
         return;
       }
       timer = setTimeout(() => void poll(attempt + 1), nextDelay(attempt));
@@ -69,6 +76,7 @@ export function ReportView() {
           <h2 id="actions-heading" className="text-xl font-semibold">
             Your check
           </h2>
+          {state.check.report && <CopyReportLink />}
           {state.check.report && <FeedbackForm checkId={id} />}
           <DeleteCheckButton checkId={id} />
         </section>
@@ -88,11 +96,13 @@ function StateView({ state }: { state: ViewState }) {
           This usually takes a few seconds.
         </p>
       );
+    case "offline":
+      return <p role="status">We can&apos;t reach HireSafe right now. Trying again…</p>;
     case "not_found":
       return (
         <div className="flex flex-col gap-2">
           <h2 className="text-xl font-semibold">Check not found</h2>
-          <p>This check doesn&apos;t exist or has been deleted.</p>
+          <p>This check doesn&apos;t exist or has been deleted. Reports are deleted after 30 days.</p>
           <Link href="/" className="text-accent underline">
             Check another offer
           </Link>

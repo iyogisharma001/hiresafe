@@ -19,6 +19,13 @@ export default function Privacy() {
         </li>
         <li>The report we produce from that masked copy.</li>
         <li>Feedback you choose to send. Comments are masked the same way.</li>
+        <li>
+          A scrambled code made from your IP address, to limit how many checks one connection can
+          make. We don&apos;t save the address itself, and the code is deleted within 2 days.
+        </li>
+        <li>
+          Your browser, not our server, remembers a key that lets you delete your own checks.
+        </li>
       </ul>
 
       <h2 className="text-xl font-semibold">What we don&apos;t keep</h2>
@@ -28,7 +35,10 @@ export default function Privacy() {
           the masked copy is saved.
         </li>
         <li>No accounts, no login and no advertising or tracking cookies.</li>
-        <li>We don&apos;t write the message text into our server logs.</li>
+        <li>
+          Our own server logs don&apos;t contain the message text, your IP address or the address of
+          your report.
+        </li>
       </ul>
 
       <h2 className="text-xl font-semibold">Who sees it</h2>
@@ -38,12 +48,21 @@ export default function Privacy() {
           share the address with can open it.
         </li>
         <AiPrivacy />
+        <li>
+          HireSafe is made to run on Railway, a hosting company outside India. Like any host, it
+          carries the traffic, so it sees visitors&apos; IP addresses and may keep its own logs.
+        </li>
       </ul>
 
       <h2 className="text-xl font-semibold">How long we keep it</h2>
       <ul className="list-disc space-y-1 pl-5">
         <li>
-          Reports stay until you delete them. Automatic deletion is not switched on yet.
+          Reports, the masked message and feedback are deleted automatically 30 days after the
+          check, even if you shared the link.
+        </li>
+        <li>
+          Database backups can hold deleted reports for up to 6 more days. We use backups only to
+          repair the service after a failure.
         </li>
         <li>
           You can delete a check and its feedback at any time with the &quot;Delete this
