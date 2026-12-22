@@ -262,3 +262,36 @@ Small decisions made while building, with the reason. Newest last.
     which lines gave a note, I also saw bond lines from four held-out postings (`campus-031`, `053`, `112`, `145`);
     no rule was changed because of them, but the held-out bond result is not fully blind. One known miss remains: a
     bond described only in prose, with no duration or amount (`campus-133`, tuning).
+
+### M3: Launch readiness
+
+72. **M3 before M2.** Launch is pasted text only, with `LLM_PROVIDER=fake`, so students get rules-only reports and
+    nothing is spent on AI. Uploads and company checks (M2) come later; until then no offer can be Low. The retention
+    job moves from M2 to M3, because a public site needs it.
+73. **Hosting: Railway**, Free to try and Hobby ($5 a month) once students rely on it. Compared in `docs/DEPLOY.md`.
+    Railway's `railway.json` config files stop working on 2027-01-01, so settings are dashboard steps, not files.
+74. **Client IP.** By default the API uses the address of the machine that connected to it and ignores every header.
+    The proxy's header (`CLIENT_IP_HEADER`, `X-Real-IP` on Railway) counts only when the connection itself comes from
+    `TRUSTED_PROXY_CIDRS`. `X-Forwarded-For` is refused as a setting, because clients can add to it. uvicorn's own
+    proxy handling is switched off. A missing, repeated or invalid header falls back to the connecting address, so
+    mistakes make limits stricter, never looser. The real proxy range is confirmed at the first deployment.
+75. **Rate limits live in Postgres** (`rate_limits`), counted in one atomic statement, so restarts and parallel
+    requests can't get around them. A window starts at the first request, which gives an exact "try again" time.
+    Defaults: 20 checks an hour and 60 a day per IP, 500 a day for the site. All limits are environment settings.
+    They are generous because hostels and mobile networks share one IP. IPv6 is counted per /64 network.
+76. **IP addresses are never stored.** Only an HMAC with a secret key is saved, and rows are deleted within 2 days.
+    uvicorn's access log is off, because it would record IPs next to report addresses. The hosting provider's own
+    logs are outside our control, and the privacy page says so.
+77. **Housekeeping runs in our worker, not in a hosting cron job** (Railway Free has none): hourly retention and a
+    stuck-check recovery every 5 minutes, both Procrastinate periodic tasks, also queued once at startup.
+78. **The worker can run inside the API** (`RUN_WORKER_IN_API=true`), because Railway Free allows 3 services. It is off
+    by default, and Docker Compose for development keeps a separate worker. If it crashes, it restarts by itself.
+79. **Expired reports return 404 at once**, even before the retention job runs. Sharing a link doesn't extend the 30
+    days: the server can't tell that a link was shared, and a fixed limit is better for privacy. (Changes the spec.)
+80. **Status page (`/status`, `GET /v1/status`)** shows database, worker, last retention run and today's check count.
+    It has no personal data, IDs or IPs. It also says whether the visitor's IP came from the trusted proxy header.
+81. **Content security policy allows inline scripts.** Next.js puts inline data scripts in static pages; blocking them
+    needs a per-request nonce, which would turn every page dynamic. React escapes all offer text and scripts can load
+    only from our own site, so this is an accepted gap.
+82. **Backups are kept for 6 days at most**, so a deleted report can stay in a backup that long. Restoring an old
+    backup brings back reports deleted since then; the guide says how to handle that.
