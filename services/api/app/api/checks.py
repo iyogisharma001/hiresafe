@@ -46,7 +46,8 @@ def hash_token(token: str) -> str:
 
 def _load(session: Session, check_id: uuid.UUID) -> Check:
     check = session.get(Check, check_id)
-    if check is None:
+    # An expired report is gone at once, even before the hourly retention task deletes it.
+    if check is None or check.expires_at <= datetime.now(UTC):
         raise _NOT_FOUND
     return check
 

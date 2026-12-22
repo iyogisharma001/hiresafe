@@ -22,12 +22,18 @@ def create_app(job_queue: JobQueue | None = None) -> FastAPI:
             app.state.job_queue = job_queue
             yield
             return
+        from app.jobs import worker
         from app.jobs.app import app as jobs_app
         from app.jobs.queue import ProcrastinateQueue
 
         async with jobs_app.open_async():
             app.state.job_queue = ProcrastinateQueue()
-            yield
+            await worker.queue_startup_maintenance()
+            if settings.run_worker_in_api:
+                async with worker.worker_in_background():
+                    yield
+            else:
+                yield
 
     app = FastAPI(title="HireSafe API", version="0.2.0", lifespan=lifespan)
     app.add_middleware(

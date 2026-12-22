@@ -26,7 +26,9 @@ class Settings(BaseSettings):
     llm_total_timeout_s: float = 20.0
     llm_breaker_failures: int = 5
     llm_breaker_pause_s: float = 600.0
-    # Reports record an expiry date; the cleanup job that enforces it arrives in M2.
+    # Run the job worker, with its periodic tasks, inside the API process (decision 78).
+    run_worker_in_api: bool = False
+    # The hourly retention task deletes reports this many days after they were made.
     report_retention_days: int = 30
     # Rate limits (decision 75). Per IP unless the name says "site".
     rate_limit_checks_per_hour: int = 20
