@@ -35,3 +35,8 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Offers often contain very long links. Break them instead of making a phone scroll sideways. */
+body {
+  overflow-wrap: anywhere;
+}

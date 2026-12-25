@@ -20,16 +20,13 @@ export default function HowItWorks() {
           addresses and names where we can detect them. This is best effort.
         </li>
         <li>
-          A reading step pulls out facts such as the company, role and pay. Every fact must quote
-          the message word for word, or we drop it.
-        </li>
-        <li>
           Fixed rules look for warning signs: requests for money, OTPs or passwords, a free email
           address used by a company, selection without an interview, early requests for Aadhaar,
-          PAN or bank details, unusually high pay, pressure to act fast, and chat-only hiring.
+          PAN or bank details, pay for liking or reviewing things online, buying a laptop from their
+          seller, unusually high pay, pressure to act fast, and chat-only hiring.
         </li>
         <li>
-          The rules, not the AI, decide the risk level. Each sign has fixed points, and the same
+          The rules decide the risk level. No AI is used today. Each sign has fixed points, and the same
           message always gets the same result.
         </li>
       </ol>

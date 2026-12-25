@@ -20,6 +20,7 @@ from app.api.schemas import (
 )
 from app.core.config import get_settings
 from app.core.errors import ApiError
+from app.core.rate_limit import limit_deletes, limit_feedback, limit_new_check, limit_reads
 from app.db.models import Check, Feedback
 from app.db.session import get_session
 from app.extraction.language import detect_language
@@ -45,7 +46,8 @@ def hash_token(token: str) -> str:
 
 def _load(session: Session, check_id: uuid.UUID) -> Check:
     check = session.get(Check, check_id)
-    if check is None:
+    # An expired report is gone at once, even before the hourly retention task deletes it.
+    if check is None or check.expires_at <= datetime.now(UTC):
         raise _NOT_FOUND
     return check
 
@@ -55,9 +57,10 @@ def _save_new_check(session: Session, check: Check) -> None:
     session.commit()
 
 
-@router.post("", status_code=202, response_model=CreateCheckResponse)
+@router.post("", status_code=202, response_model=CreateCheckResponse, responses={429: {}})
 async def create_check(
     body: CreateCheckRequest,
+    request: Request,
     response: Response,
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[JobQueue, Depends(get_job_queue)],
@@ -72,6 +75,8 @@ async def create_check(
             "text_too_long",
             f"This is too long. Paste at most {settings.max_offer_chars:,} characters.",
         )
+    # Counted only for a text we can check, so a mistake doesn't use one up.
+    await run_in_threadpool(limit_new_check, request, session)
     # Mask here, so the raw text is never stored or queued.
     masked = mask_text(text).text
     token = secrets.token_urlsafe(32)
@@ -93,7 +98,12 @@ async def create_check(
     return CreateCheckResponse(id=check.id, status="queued", deletion_token=token)
 
 
-@router.get("/{check_id}", response_model=CheckResponse, responses={404: {}})
+@router.get(
+    "/{check_id}",
+    response_model=CheckResponse,
+    responses={404: {}, 429: {}},
+    dependencies=[Depends(limit_reads)],
+)
 def get_check(
     check_id: uuid.UUID, response: Response, session: Annotated[Session, Depends(get_session)]
 ) -> CheckResponse:
@@ -109,7 +119,12 @@ def get_check(
     )
 
 
-@router.delete("/{check_id}", status_code=204, responses={403: {}, 404: {}})
+@router.delete(
+    "/{check_id}",
+    status_code=204,
+    responses={403: {}, 404: {}, 429: {}},
+    dependencies=[Depends(limit_deletes)],
+)
 def delete_check(
     check_id: uuid.UUID,
     session: Annotated[Session, Depends(get_session)],
@@ -124,7 +139,11 @@ def delete_check(
 
 
 @router.post(
-    "/{check_id}/feedback", status_code=201, response_model=FeedbackResponse, responses={404: {}}
+    "/{check_id}/feedback",
+    status_code=201,
+    response_model=FeedbackResponse,
+    responses={404: {}, 429: {}},
+    dependencies=[Depends(limit_feedback)],
 )
 def give_feedback(
     check_id: uuid.UUID, body: FeedbackRequest, session: Annotated[Session, Depends(get_session)]

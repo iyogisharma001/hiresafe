@@ -1,0 +1,3 @@
+# No image is built from the repo root. If someone tries, nothing is sent: evals/data/private/
+# must never reach an image.
+*

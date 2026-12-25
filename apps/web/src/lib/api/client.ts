@@ -5,6 +5,7 @@ export type CheckResponse = components["schemas"]["CheckResponse"];
 export type CreateCheckResponse = components["schemas"]["CreateCheckResponse"];
 export type Report = components["schemas"]["Report"];
 export type Reason = components["schemas"]["Reason"];
+export type StatusResponse = components["schemas"]["StatusResponse"];
 export type Verdict = components["schemas"]["FeedbackRequest"]["verdict"];
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -20,7 +21,8 @@ export class ApiError extends Error {
 }
 
 const NETWORK_MESSAGE =
-  "We couldn't reach HireSafe. Check your connection and try again.";
+  "We couldn't reach HireSafe. Check your connection and try again. If your internet works, "
+  + "HireSafe may be down for a short time.";
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
@@ -58,6 +60,11 @@ export async function createCheck(text: string): Promise<CreateCheckResponse> {
 export async function getCheck(id: string): Promise<CheckResponse> {
   const response = await request(`/v1/checks/${encodeURIComponent(id)}`);
   return (await response.json()) as CheckResponse;
+}
+
+export async function getStatus(): Promise<StatusResponse> {
+  const response = await request("/v1/status");
+  return (await response.json()) as StatusResponse;
 }
 
 export async function deleteCheck(id: string, token: string): Promise<void> {

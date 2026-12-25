@@ -1,12 +1,19 @@
 import asyncio
 
 import procrastinate
+import pytest
 from procrastinate.testing import InMemoryConnector
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
 from app.jobs.app import app
 from app.jobs.tasks import analyze_check, ping
+
+
+@pytest.fixture(autouse=True)
+def no_periodic_tasks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests start a worker without the test database; maintenance must not run in it."""
+    monkeypatch.setattr(app.periodic_registry, "periodic_tasks", {})
 
 
 def test_ping_task_returns_pong() -> None:

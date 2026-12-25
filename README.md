@@ -1,11 +1,11 @@
 # HireSafe
 
 HireSafe helps Indian students check whether a job or internship offer shows common scam warning signs.
-Paste a message or upload an offer letter, and get a risk level, the lines that caused concern, what was
+Paste a message and get a risk level, the lines that caused concern, what was
 checked, and what to do next.
 
-> Status: **M1 text checker.** Paste text and get a report. The AI reading step uses a built-in fake reader
-> until a real provider is chosen, and website and domain checks arrive in M2. See `docs/SPEC.md`.
+> Status: **M3 launch readiness.** Paste text and get a report made by fixed rules, with no AI. Not deployed yet; see
+> `docs/DEPLOY.md`. Uploads and website checks arrive in M2.
 
 ## Run it (Windows, PowerShell)
 
@@ -36,6 +36,13 @@ With the full stack running, send one offer through the worker:
 
 ```powershell
 py -3.12 scripts\smoke_check.py
+```
+
+Test the production images on a 360 px phone, with backup and restore (first run
+`npx playwright install chromium` in `apps/web`):
+
+```powershell
+py -3.12 scripts\e2e.py
 ```
 
 Evaluation (rules only, synthetic data): see `evals/README.md` and `evals/results/latest.md`.

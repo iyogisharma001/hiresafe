@@ -14,17 +14,24 @@ const VERDICTS: { value: Verdict; label: string }[] = [
 export function FeedbackForm({ checkId }: { checkId: string }) {
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [comment, setComment] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!verdict) return;
     setState("sending");
+    setError(null);
     try {
       await sendFeedback(checkId, verdict, comment);
       setState("sent");
-    } catch {
-      setState("error");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "We couldn't save your feedback. Please try again.",
+      );
+      setState("idle");
     }
   }
 
@@ -68,9 +75,9 @@ export function FeedbackForm({ checkId }: { checkId: string }) {
       >
         Send feedback
       </button>
-      {state === "error" && (
+      {error && (
         <p role="alert" className="text-red-900">
-          We couldn&apos;t save your feedback. Please try again.
+          {error}
         </p>
       )}
     </form>

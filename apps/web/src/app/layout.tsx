@@ -42,7 +42,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <a href="https://cybercrime.gov.in" className="text-accent underline">
             cybercrime.gov.in
           </a>
-          .
+          .{" "}
+          <Link href="/status" className="text-accent underline">
+            Status
+          </Link>
         </footer>
       </body>
     </html>

@@ -1,0 +1,8 @@
+# Used only by "railway up", which docs/DEPLOY.md says not to use. Keeps private data out anyway.
+evals/
+backups/
+docs/
+.env
+.env.*
+**/tests/
+**/e2e/

@@ -55,3 +55,30 @@ handled per clause, so "we never charge any fee, only a deposit of Rs 2,000" is 
    (both small startups using Gmail, which we accept by design). These are made-up examples written by the same
    author as the rules, so they show the rules behave as designed, not real-world accuracy. Real accuracy needs the
    100 + 100 real examples the importer is built for.
+
+## M3: Launch readiness
+
+**What was built.** Rate limits per IP and for the whole site, automatic deletion after 30 days, recovery of checks whose
+worker died, a status page, secure headers, error pages, and production images tested in a real browser at 360 px. A
+script proves no evaluation file is inside an image, and another backs up and restores the database. The worker can run
+inside the API, so everything fits a free hosting plan.
+
+**Why this way.** Limits are counted in Postgres in one statement, so parallel requests and restarts can't get around
+them. We store a keyed hash of the IP, not the IP. Maintenance runs as periodic jobs in our own worker, so it does not
+depend on what the host offers. Expired reports return 404 even if the clean-up is late, so the promise holds anyway.
+
+**Testing on a phone size found a real bug:** a long link in an offer made the report scroll sideways.
+
+**Likely interview questions**
+
+1. *How do you rate limit by IP behind a proxy?*
+   The connection comes from the proxy, so the real address is in a header, but anyone can send headers. We believe one
+   configured header, and only if the connection itself comes from the proxy's network. We refuse `X-Forwarded-For`,
+   because clients can add to it. If in doubt we use the connecting address, which can only make limits stricter.
+2. *What happens if the worker dies in the middle of a check?*
+   Workers send a heartbeat every 10 seconds. Every 5 minutes a job looks for work held by a worker that went silent and
+   queues it again, at most 3 tries. Checks that lost their job are queued again too, and after an hour they are marked
+   failed, so a student is never left waiting forever.
+3. *Why hash the IP with a secret key?*
+   There are only about 4 billion IPv4 addresses, so a plain hash can be reversed by trying them all. With a secret key
+   that is not in the database, a leaked table shows nothing. The rows are also deleted within 2 days.

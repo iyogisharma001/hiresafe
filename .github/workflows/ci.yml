@@ -89,3 +89,20 @@ jobs:
         run: docker compose logs
       - run: docker compose down -v
         if: always()
+
+  # Production images: no evaluation data inside, the main flow on a 360 px phone, backup, restore.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+        working-directory: apps/web
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: apps/web
+      - run: python3 scripts/e2e.py

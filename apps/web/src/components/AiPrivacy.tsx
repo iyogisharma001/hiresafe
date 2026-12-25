@@ -24,8 +24,8 @@ export function AiPrivacy({ provider = ACTIVE_LLM_PROVIDER }: { provider?: strin
   }
   return (
     <li>
-      The AI reading step currently runs on our own server with a built-in test component. Your
-      text is not sent to an outside AI company. We will update this page before that changes.
+      No AI reads your message today. Fixed rules on our own server check it, and your text is
+      not sent to an outside AI company. We will update this page before that changes.
     </li>
   );
 }

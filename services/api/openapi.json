@@ -541,6 +541,95 @@
         "title": "Report",
         "type": "object"
       },
+      "StatusResponse": {
+        "properties": {
+          "ai_reading": {
+            "enum": [
+              "on",
+              "off"
+            ],
+            "title": "Ai Reading",
+            "type": "string"
+          },
+          "checks_today": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks Today"
+          },
+          "database": {
+            "enum": [
+              "ok",
+              "not_reachable"
+            ],
+            "title": "Database",
+            "type": "string"
+          },
+          "last_retention_run": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Retention Run"
+          },
+          "retention": {
+            "enum": [
+              "ok",
+              "late",
+              "unknown"
+            ],
+            "title": "Retention",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "problem"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "visitor_ip": {
+            "enum": [
+              "proxy_header",
+              "direct_connection"
+            ],
+            "title": "Visitor Ip",
+            "type": "string"
+          },
+          "worker": {
+            "enum": [
+              "alive",
+              "not_running",
+              "unknown"
+            ],
+            "title": "Worker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "database",
+          "worker",
+          "retention",
+          "last_retention_run",
+          "checks_today",
+          "ai_reading",
+          "visitor_ip"
+        ],
+        "title": "StatusResponse",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -585,7 +674,7 @@
   },
   "info": {
     "title": "HireSafe API",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -669,6 +758,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too Many Requests"
           }
         },
         "summary": "Create Check",
@@ -720,6 +812,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too Many Requests"
           }
         },
         "summary": "Delete Check",
@@ -764,6 +859,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too Many Requests"
           }
         },
         "summary": "Get Check",
@@ -820,11 +918,35 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too Many Requests"
           }
         },
         "summary": "Give Feedback",
         "tags": [
           "checks"
+        ]
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "operationId": "get_status_v1_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Status",
+        "tags": [
+          "status"
         ]
       }
     }

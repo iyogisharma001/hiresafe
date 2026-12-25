@@ -50,3 +50,18 @@ test("delete button appears only in the browser that created the check", async (
   render(<ReportView />);
   expect(await screen.findByRole("button", { name: "Delete this check" })).toBeDefined();
 });
+
+test("an outage is shown while it keeps trying, and the report appears afterwards", async () => {
+  setParams({ id: ID });
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("down"))
+      .mockResolvedValueOnce(jsonResponse(makeCheck())),
+  );
+  render(<ReportView />);
+  expect(await screen.findByText(/can't reach HireSafe right now/)).toBeDefined();
+  expect(await screen.findByText("High risk", {}, { timeout: 3000 })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Copy report link" })).toBeDefined();
+});

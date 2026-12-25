@@ -2,6 +2,8 @@
 
 import logging
 import uuid
+from collections.abc import Mapping
+from datetime import datetime
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -9,6 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
+from starlette.types import ASGIApp
 
 logger = logging.getLogger(__name__)
 
@@ -19,27 +22,50 @@ def _request_id(request: Request) -> str:
     return str(getattr(request.state, "request_id", "unknown"))
 
 
-def error_response(request: Request, status: int, code: str, message: str) -> JSONResponse:
+def error_response(
+    request: Request,
+    status: int,
+    code: str,
+    message: str,
+    headers: Mapping[str, str] | None = None,
+    retry_at: datetime | None = None,
+) -> JSONResponse:
     request_id = _request_id(request)
+    error = {"code": code, "message": message, "request_id": request_id}
+    if retry_at is not None:
+        error["retry_at"] = retry_at.isoformat()
     return JSONResponse(
         status_code=status,
-        content={"error": {"code": code, "message": message, "request_id": request_id}},
-        headers={REQUEST_ID_HEADER: request_id},
+        content={"error": error},
+        headers={REQUEST_ID_HEADER: request_id, **(headers or {})},
     )
 
 
 class ApiError(Exception):
     """Raise from a route to return a specific error code and friendly message."""
 
-    def __init__(self, status: int, code: str, message: str) -> None:
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str,
+        headers: Mapping[str, str] | None = None,
+        retry_at: datetime | None = None,
+    ) -> None:
         super().__init__(code)
+        self.headers = headers
+        self.retry_at = retry_at
         self.status = status
         self.code = code
         self.message = message
 
 
 class RequestIdMiddleware(BaseHTTPMiddleware):
-    """Gives every request a random ID, returned in the X-Request-ID header."""
+    """Gives every request a random ID (X-Request-ID) and every response secure headers."""
+
+    def __init__(self, app: ASGIApp, https_only: bool = False) -> None:
+        super().__init__(app)
+        self.https_only = https_only
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         # We generate our own ID instead of trusting a client-supplied one.
@@ -50,12 +76,20 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("X-Frame-Options", "DENY")
+        if request.url.path not in {"/docs", "/redoc"}:
+            response.headers.setdefault(
+                "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"
+            )
+        if self.https_only:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         return response
 
 
 async def _api_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ApiError)  # noqa: S101
-    return error_response(request, exc.status, exc.code, exc.message)
+    return error_response(
+        request, exc.status, exc.code, exc.message, headers=exc.headers, retry_at=exc.retry_at
+    )
 
 
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
