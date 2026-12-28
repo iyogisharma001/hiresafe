@@ -35,3 +35,9 @@ evals/data/real/
 
 # Real emails shared privately by the owner. Never commit, quote or copy them anywhere else.
 evals/data/private/
+
+# Chrome extension: build output and generated types
+apps/extension/.output/
+apps/extension/.wxt/
+apps/extension/test-results/
+apps/extension/playwright-report/
