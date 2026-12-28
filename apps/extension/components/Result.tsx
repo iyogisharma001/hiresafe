@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addressesFor, reportUrl } from "../lib/config";
 import type { Report } from "../lib/shared";
 import type { View } from "../lib/session";
@@ -16,11 +16,19 @@ type Props = { view: Extract<View, { kind: "result" }>; onDelete: () => void };
 /** A short version of the report. Everything is plain text, never HTML. */
 export function Result({ view, onDelete }: Props) {
   const { report } = view;
+  const badge = useRef<HTMLParagraphElement>(null);
+
+  // Runs once, when the result arrives. Does nothing if the risk level is already in sight.
+  // Braces matter: Chrome returns a promise here, and React would take it for a clean-up function.
+  useEffect(() => {
+    badge.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+
   const link = reportUrl(addressesFor(import.meta.env.MODE).site, view.id);
   return (
     <article>
-      <section role="status">
-        <p className={`badge ${report.level}`}>
+      <section>
+        <p ref={badge} className={`badge ${report.level}`}>
           <span aria-hidden="true">{ICONS[report.level]}</span>
           {report.level_label}
         </p>

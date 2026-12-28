@@ -1,9 +1,7 @@
 // The built extension in a real browser, against the local API.
 // Playwright can't click Chrome's own right-click menu, so the click event is sent to the background
 // script directly, and the panel page is opened in a tab. Test the real click and panel by hand.
-import { fileURLToPath } from "node:url";
 import {
-  chromium,
   expect,
   test,
   type BrowserContext,
@@ -11,11 +9,11 @@ import {
   type Worker,
 } from "@playwright/test";
 import type { browser } from "wxt/browser";
+import { launch } from "./launch";
 
 // Exists only inside the background script, where evaluate() runs its code.
 declare const chrome: typeof browser;
 
-const BUILD = fileURLToPath(new URL("../.output/chrome-mv3-dev", import.meta.url));
 // The API's own address is the only one the extension may read without a real click.
 const TEST_PAGE = "http://localhost:8000/fictional-offer";
 const SCAM =
@@ -27,18 +25,15 @@ let offer: Page;
 let panel: Page;
 
 test.beforeEach(async () => {
-  context = await chromium.launchPersistentContext("", {
-    channel: "chromium",
-    args: [`--disable-extensions-except=${BUILD}`, `--load-extension=${BUILD}`],
-  });
-  background = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+  let panelUrl: string;
+  ({ context, background, panelUrl } = await launch());
   await context.route(TEST_PAGE, (route) =>
     route.fulfill({ contentType: "text/html", body: "<div id=offer style='white-space:pre'></div>" }),
   );
   offer = await context.newPage();
   await offer.goto(TEST_PAGE);
   panel = await context.newPage();
-  await panel.goto(`chrome-extension://${new URL(background.url()).host}/sidepanel.html`);
+  await panel.goto(panelUrl);
   await expect(panel.getByText("Check a job or internship message")).toBeVisible();
 });
 

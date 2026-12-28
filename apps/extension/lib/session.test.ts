@@ -169,13 +169,13 @@ test("a failed check offers to send the text again", async () => {
 async function finishedCheck() {
   fetchMock.mockResolvedValueOnce(created()).mockResolvedValueOnce(json(makeCheck()));
   await session.start(OFFER);
-  return last() as Extract<View, { kind: "result" }>;
+  expect(last().kind).toBe("result");
 }
 
 test("deleting uses the key from this check", async () => {
-  const view = await finishedCheck();
+  await finishedCheck();
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-  await session.delete(view);
+  await session.delete();
   expect(last().kind).toBe("deleted");
   const [url, init] = fetchMock.mock.calls[2]!;
   expect(url).toBe(`http://localhost:8000/v1/checks/${ID}`);
@@ -183,9 +183,9 @@ test("deleting uses the key from this check", async () => {
 });
 
 test("if deleting fails, the report stays and the reason is shown", async () => {
-  const view = await finishedCheck();
+  await finishedCheck();
   fetchMock.mockResolvedValueOnce(json({ error: { message: "Too many requests." } }, 429));
-  await session.delete(view);
+  await session.delete();
   expect(last()).toMatchObject({ kind: "result", deleting: false, deleteError: "Too many requests." });
 });
 

@@ -9,6 +9,7 @@ import { Panel } from "./Panel";
 
 const fetchMock = vi.fn<typeof fetch>();
 const takeText = vi.fn<() => Promise<TakenText | undefined>>();
+const event = { addListener: () => {}, removeListener: () => {} };
 let announce: (message: unknown) => void;
 
 beforeEach(() => {
@@ -17,6 +18,7 @@ beforeEach(() => {
   takeText.mockReset().mockResolvedValue(null);
   vi.stubGlobal("fetch", fetchMock);
   Object.assign(browser, {
+    tabs: { onActivated: event, onUpdated: event },
     windows: { getCurrent: async () => ({ id: 1 }) },
     runtime: {
       sendMessage: takeText,
@@ -35,17 +37,17 @@ function answerWith(check = makeCheck()) {
 }
 
 const click = (clickId: string, windowId = 1) =>
-  act(async () => announce({ type: "text-ready", windowId, clickId }));
+  act(async () => announce({ type: "text-ready", windowId, clickId, what: "selection" }));
 
 test("opened without text, it explains what to do and where the text goes", async () => {
   render(<Panel />);
   expect(await screen.findByText(/Select the text again/)).toBeTruthy();
-  expect(screen.getByText(/is sent to HireSafe\. Personal details\s+are masked before it is saved/)).toBeTruthy();
+  expect(screen.getByText(/it is sent to HireSafe\. Personal details\s+are masked before it is saved/)).toBeTruthy();
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
 test("shows the report as plain text, with the text it belongs to and the full report link", async () => {
-  takeText.mockResolvedValueOnce({ text: OFFER, clickId: "a" });
+  takeText.mockResolvedValueOnce({ choice: { what: "selection", text: OFFER }, clickId: "a" });
   answerWith();
   const { container } = render(<Panel />);
   expect(await screen.findByText("High risk")).toBeTruthy();
@@ -77,7 +79,7 @@ test("if the background script never answers, it stops waiting", async () => {
 });
 
 test("ignores clicks in other windows and clicks it already handled", async () => {
-  takeText.mockResolvedValueOnce({ text: OFFER, clickId: "a" });
+  takeText.mockResolvedValueOnce({ choice: { what: "selection", text: OFFER }, clickId: "a" });
   answerWith();
   render(<Panel />);
   await screen.findByText("High risk");
@@ -88,12 +90,12 @@ test("ignores clicks in other windows and clicks it already handled", async () =
 });
 
 test("new text replaces the old result", async () => {
-  takeText.mockResolvedValueOnce({ text: OFFER, clickId: "a" });
+  takeText.mockResolvedValueOnce({ choice: { what: "selection", text: OFFER }, clickId: "a" });
   answerWith();
   render(<Panel />);
   await screen.findByText("High risk");
   answerWith(makeCheck({ report: makeReport({ level: "low", level_label: "Low risk" }) }));
-  takeText.mockResolvedValueOnce({ text: OTHER_OFFER, clickId: "b" });
+  takeText.mockResolvedValueOnce({ choice: { what: "selection", text: OTHER_OFFER }, clickId: "b" });
   await click("b");
   expect(await screen.findByText("Low risk")).toBeTruthy();
   expect(screen.queryByText("High risk")).toBeNull();
@@ -102,7 +104,7 @@ test("new text replaces the old result", async () => {
 
 test("rate limited: shows the API's message and keeps the button off until Retry-After", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  takeText.mockResolvedValueOnce({ text: OFFER, clickId: "a" });
+  takeText.mockResolvedValueOnce({ choice: { what: "selection", text: OFFER }, clickId: "a" });
   fetchMock.mockResolvedValueOnce(
     json({ error: { message: "HireSafe has reached its daily limit for everyone." } }, 429, {
       "Retry-After": "120",
@@ -118,7 +120,7 @@ test("rate limited: shows the API's message and keeps the button off until Retry
 });
 
 test("deletes only after a second click", async () => {
-  takeText.mockResolvedValueOnce({ text: OFFER, clickId: "a" });
+  takeText.mockResolvedValueOnce({ choice: { what: "selection", text: OFFER }, clickId: "a" });
   answerWith();
   const user = userEvent.setup();
   render(<Panel />);
@@ -132,7 +134,7 @@ test("deletes only after a second click", async () => {
 test("first use: shows the whole text and the notice, and sends only after accepting", async () => {
   window.localStorage.clear();
   const long = `${OFFER} ${"More details. ".repeat(40)}The end.`;
-  takeText.mockResolvedValueOnce({ text: long, clickId: "a" });
+  takeText.mockResolvedValueOnce({ choice: { what: "selection", text: long }, clickId: "a" });
   answerWith();
   const user = userEvent.setup();
   render(<Panel />);
@@ -147,11 +149,39 @@ test("first use: shows the whole text and the notice, and sends only after accep
 
 test("first use: Cancel says that nothing was sent", async () => {
   window.localStorage.clear();
-  takeText.mockResolvedValueOnce({ text: OFFER, clickId: "a" });
+  takeText.mockResolvedValueOnce({ choice: { what: "selection", text: OFFER }, clickId: "a" });
   const user = userEvent.setup();
   render(<Panel />);
   await user.click(await screen.findByRole("button", { name: "Cancel" }));
   expect(screen.getByRole("status").textContent).toContain("Nothing was sent");
   expect(screen.queryByText(OFFER)).toBeNull();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("the excerpt is joined into normal text, but the text is sent unchanged", async () => {
+  const menu = `Home\nNews\n\nSport\n${OFFER}`;
+  takeText.mockResolvedValueOnce({ choice: { what: "selection", text: menu }, clickId: "a" });
+  answerWith();
+  render(<Panel />);
+  await screen.findByText("High risk");
+  expect(screen.getByLabelText("Selected text").textContent).toBe(`Home News Sport ${OFFER}`);
+  const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
+  expect(JSON.parse(post![1]?.body as string)).toEqual({ text: menu });
+});
+
+test("announces the result in a region that was there before, and brings it into sight", async () => {
+  answerWith();
+  const { container } = render(<Panel />);
+  await screen.findByText(/Select the text again/);
+  const region = container.querySelector("[aria-live=polite]")!;
+  expect(region.textContent).toBe("");
+  takeText.mockResolvedValueOnce({ choice: { what: "selection", text: OFFER }, clickId: "a" });
+  await click("a");
+  const badge = await screen.findByText("High risk");
+  expect(container.querySelector("[aria-live=polite]")).toBe(region);
+  expect(region.textContent).toBe(
+    "Result: High risk. High risk: asks you to pay Rs 2,999 before joining.",
+  );
+  const { mock } = vi.mocked(Element.prototype.scrollIntoView);
+  expect(mock.contexts).toEqual([badge]);
 });

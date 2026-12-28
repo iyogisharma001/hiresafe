@@ -312,3 +312,12 @@ Small decisions made while building, with the reason. Newest last.
 88. **A first-use notice comes before anything is sent.** It shows the full text, where it goes, the masking and the
     30-day deletion. Only "Check this text" sends it. The acceptance (never the text) is kept in the side panel's own
     `localStorage`, so no `storage` permission is needed. If it can't be read, the notice is shown again.
+89. **"Check this page" needs a toolbar icon click or the right-click item first.** Tested in Chromium 161: a click in
+    the side panel doesn't give `activeTab`, and neither does Chrome's own "icon opens the panel" setting. Our icon
+    click handler does. We ask the student to click the icon instead of asking for access to all websites.
+90. **Page text is always previewed and can be edited; exactly what is in the box is sent.** Form fields, editable boxes,
+    hidden text and embedded frames are never read. Pages over 100,000 characters aren't shown; the panel asks for a
+    selection instead. Accepting a page preview doesn't count as accepting the first-use notice for selected text.
+91. **Page text belongs to one tab, document and address.** If any of them changes, the preview is removed. They are
+    checked again just before sending, and if we can't tell, nothing is sent. A finished result stays, marked as about
+    the earlier page. A site that swaps content without changing its address can't be noticed.

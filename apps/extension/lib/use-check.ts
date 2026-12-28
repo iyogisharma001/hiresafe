@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import { isTextReady, takeText } from "./messages";
+import { activeTabId } from "./page";
 import { CheckSession, type View } from "./session";
 
 /** Connects the panel to the background script and to one check session. */
@@ -21,7 +22,8 @@ export function useCheck() {
       if (closed) return;
       if (taken) {
         lastClick = taken.clickId;
-        void session.start(taken.text);
+        if (taken.choice.what === "page") void session.checkPage(taken.choice.tabId);
+        else void session.start(taken.choice.text);
       } else if (clickId && clickId !== lastClick) {
         session.lost();
       }
@@ -31,15 +33,23 @@ export function useCheck() {
       if (!isTextReady(message) || message.windowId !== (await thisWindow)) return;
       // While opening, the panel may already have fetched this text by itself.
       if (closed || message.clickId === lastClick) return;
-      session.reading();
+      session.reading(message.what);
       await receive(message.clickId);
     }
 
+    const onActivated = () => void session.tabChanged();
+    const onUpdated = (_tabId: number, change: { status?: string; url?: string }) => {
+      if (change.status || change.url) void session.tabChanged();
+    };
+    browser.tabs.onActivated.addListener(onActivated);
+    browser.tabs.onUpdated.addListener(onUpdated);
     const listener = (message: unknown) => void onMessage(message);
     browser.runtime.onMessage.addListener(listener);
     void receive(null);
     return () => {
       closed = true;
+      browser.tabs.onActivated.removeListener(onActivated);
+      browser.tabs.onUpdated.removeListener(onUpdated);
       browser.runtime.onMessage.removeListener(listener);
       session.close();
     };
@@ -47,11 +57,14 @@ export function useCheck() {
 
   return {
     view,
+    checkPage: async () => {
+      const { id } = await browser.windows.getCurrent();
+      await sessionRef.current?.checkPage(await activeTabId(id ?? -1));
+    },
+    confirmPage: (text: string) => void sessionRef.current?.confirmPage(text),
     accept: () => void sessionRef.current?.accept(),
     cancel: () => sessionRef.current?.cancel(),
     retry: () => void sessionRef.current?.retry(),
-    remove: () => {
-      if (view.kind === "result") void sessionRef.current?.delete(view);
-    },
+    remove: () => void sessionRef.current?.delete(),
   };
 }

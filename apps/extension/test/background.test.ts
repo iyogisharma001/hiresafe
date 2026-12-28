@@ -1,11 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { browser } from "wxt/browser";
-import background, { MENU_ID } from "../entrypoints/background";
+import background, { PAGE_MENU, SELECTION_MENU } from "../entrypoints/background";
 
 type Listener = (...args: unknown[]) => unknown;
 const PANEL = "chrome-extension://hiresafe/sidepanel.html";
 const calls: string[] = [];
 let clicked: Listener;
+let iconClicked: Listener;
 let installed: Listener;
 let messaged: Listener;
 
@@ -21,6 +22,7 @@ beforeEach(() => {
   calls.length = 0;
   Object.assign(browser, {
     contextMenus,
+    action: { onClicked: event((l) => (iconClicked = l)) },
     sidePanel: { open: vi.fn(async () => void calls.push("open")) },
     scripting: {
       executeScript: vi.fn(async () => {
@@ -40,7 +42,7 @@ beforeEach(() => {
 });
 
 const click = () =>
-  clicked({ menuItemId: MENU_ID, frameId: 0, selectionText: "x" }, { id: 7, windowId: 1 });
+  clicked({ menuItemId: SELECTION_MENU, frameId: 0, selectionText: "x" }, { id: 7, windowId: 1 });
 
 function ask(sender: object) {
   return new Promise((resolve) => {
@@ -49,21 +51,30 @@ function ask(sender: object) {
   });
 }
 
-test("adds one menu item, for selected text only", async () => {
+test("adds one menu item for selected text and one for pages", async () => {
   await installed();
   expect(contextMenus.removeAll).toHaveBeenCalled();
   expect(contextMenus.create).toHaveBeenCalledWith({
-    id: MENU_ID,
+    id: SELECTION_MENU,
     title: "Check with HireSafe",
     contexts: ["selection"],
   });
+  expect(contextMenus.create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: PAGE_MENU,
+      title: "Check this page with HireSafe",
+      contexts: ["page"],
+    }),
+  );
 });
 
 test("a click opens the panel first, then hands the text over once", async () => {
   click();
   expect(calls).toEqual(["open", "read"]);
   const sender = { id: "hiresafe", url: PANEL };
-  expect(await ask(sender)).toMatchObject({ text: "Pay a fee\nof Rs 500" });
+  expect(await ask(sender)).toMatchObject({
+    choice: { what: "selection", text: "Pay a fee\nof Rs 500" },
+  });
   expect(await ask(sender)).toBeNull();
 });
 
@@ -81,5 +92,17 @@ test("pages and other extensions can't get the text", async () => {
 test("after Chrome restarts the background script, the text is gone and it says so", async () => {
   click();
   background.main();
+  expect(await ask({ id: "hiresafe", url: PANEL })).toBeNull();
+});
+
+test("the page menu item opens the panel and says which tab, without reading the page", async () => {
+  clicked({ menuItemId: PAGE_MENU, frameId: 0 }, { id: 7, windowId: 1 });
+  expect(calls).toEqual(["open"]);
+  expect(await ask({ id: "hiresafe", url: PANEL })).toMatchObject({ choice: { what: "page", tabId: 7 } });
+});
+
+test("the toolbar icon only opens the panel", async () => {
+  iconClicked({ id: 7, windowId: 1 });
+  expect(calls).toEqual(["open"]);
   expect(await ask({ id: "hiresafe", url: PANEL })).toBeNull();
 });
