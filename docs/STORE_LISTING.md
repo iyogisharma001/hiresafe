@@ -58,10 +58,11 @@ If the code changes, change this file and the privacy page too.
 **Don't write:** that HireSafe catches every scam, that an offer is "safe" or "verified", any accuracy percentage, user
 numbers, reviews, or the names of sites it "works on" unless you have tested them.
 
-**Images (you make these, with made-up offers only)**
-- Store icon, 128 x 128 PNG. The store asks for 96 x 96 artwork with 16 px of empty space around it. Ours fills the whole
-  square, so it needs a smaller drawing first.
-- At least one screenshot, 1280 x 800 or 640 x 400. Good ones: a report in the side panel, and the page preview.
+**Images**
+- Store icon: `docs/store/icon-128.png`, 128 x 128 with the artwork inside the middle 96 x 96. The icons inside the
+  extension are the same design, drawn larger.
+- Two screenshots, 1280 x 800, taken by the owner: a report in the side panel, and the page preview. Use only the
+  made-up offer in `docs/store/demo-offer.html`. `docs/store/fit-screenshot.ps1` gives them the exact size.
 
 ## Privacy tab
 
@@ -135,6 +136,6 @@ The code can't prove the live server's settings. Before publishing, look at Rail
 
 1. Merge M4, let the website deploy, and check that the privacy page has the Chrome extension section.
 2. Confirm the three Railway settings above.
-3. Fix the store icon and take the screenshots.
+3. Take the two screenshots.
 4. Run `npm run zip` in `apps/extension`, then `py -3.12 scripts\check_extension.py`.
 5. Upload the zip, paste the texts, and test the uploaded version yourself before making it public.
