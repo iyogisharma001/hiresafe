@@ -163,14 +163,19 @@ export class CheckSession {
 
   /** A tab was switched, loaded or changed its address. Never leave old text looking current. */
   async tabChanged(): Promise<void> {
-    this.tabChanges++;
+    const change = ++this.tabChanges;
     const page = this.page;
-    if (!page || (await isStillOpen(page)) || this.page !== page) return;
+    if (!page) return;
+    const open = await isStillOpen(page);
+    // Something newer happened while we looked, so this answer may be out of date.
+    if (change !== this.tabChanges || this.page !== page) return;
     if (this.last.kind === "preview") {
-      this.forgetPage();
+      if (!open) this.forgetPage();
       return;
     }
-    this.moved = true;
+    // False again when the student comes back to the same page. A reloaded page is a new document.
+    if (this.moved === !open) return;
+    this.moved = !open;
     if ("from" in this.last) {
       this.show(this.current.signal, { ...this.last, from: this.from() });
     }

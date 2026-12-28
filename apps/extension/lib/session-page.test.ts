@@ -124,3 +124,37 @@ test("moving after the check marks the result as the earlier page's", async () =
   await session.confirmPage(OTHER_OFFER);
   expect(last()).toMatchObject({ kind: "result", text: OTHER_OFFER, from: { moved: false } });
 });
+
+async function movedAway() {
+  await session.checkPage(7);
+  await session.confirmPage(OFFER);
+  vi.mocked(isStillOpen).mockResolvedValue(false);
+  await session.tabChanged();
+  expect(last()).toMatchObject({ kind: "result", from: { moved: true } });
+}
+
+test("coming back to the same page removes the note", async () => {
+  await movedAway();
+  vi.mocked(isStillOpen).mockResolvedValue(true);
+  await session.tabChanged();
+  expect(last()).toMatchObject({ kind: "result", text: OFFER, from: { moved: false } });
+});
+
+test("coming back to a reloaded page keeps the note", async () => {
+  await movedAway();
+  // isStillOpen also says no for a reloaded page; page.test.ts covers that.
+  await session.tabChanged();
+  expect(last()).toMatchObject({ kind: "result", from: { moved: true } });
+});
+
+test("after quick tab switches, only the newest answer counts", async () => {
+  await movedAway();
+  let answerOld: (open: boolean) => void = () => {};
+  vi.mocked(isStillOpen).mockReturnValueOnce(new Promise((resolve) => (answerOld = resolve)));
+  const older = session.tabChanged();
+  vi.mocked(isStillOpen).mockResolvedValue(true);
+  await session.tabChanged();
+  answerOld(false);
+  await older;
+  expect(last()).toMatchObject({ kind: "result", from: { moved: false } });
+});
