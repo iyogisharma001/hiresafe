@@ -13,4 +13,7 @@ try {
 Push-Location (Join-Path $root "apps\web")
 try { npm ci } finally { Pop-Location }
 
+Push-Location (Join-Path $root "apps\extension")
+try { npm ci } finally { Pop-Location }
+
 Write-Host "Setup complete."

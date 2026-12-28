@@ -3,7 +3,7 @@
 import { expect, test, type BrowserContext, type Page, type Worker } from "@playwright/test";
 import type { browser } from "wxt/browser";
 import { makeReport } from "../test/fixtures";
-import { launch } from "./launch";
+import { clickToolbarIcon, launch, type Browser } from "./launch";
 
 // Exists only inside the background script, where evaluate() runs its code.
 declare const chrome: typeof browser;
@@ -31,6 +31,7 @@ const PAGES: Record<string, string> = {
   "/huge": `<p>${"More details. ".repeat(10_000)}</p>`,
 };
 
+let opened: Browser;
 let context: BrowserContext;
 let background: Worker;
 let page: Page;
@@ -38,8 +39,8 @@ let panel: Page;
 let sent: string[];
 
 test.beforeEach(async () => {
-  let panelUrl: string;
-  ({ context, background, panelUrl } = await launch());
+  opened = await launch();
+  ({ context, background } = opened);
   await context.route(/^http:\/\/(one|two)\.test\//, (route) =>
     route.fulfill({
       contentType: "text/html",
@@ -53,21 +54,13 @@ test.beforeEach(async () => {
   panel.on("request", (r) => {
     if (r.method() === "POST") sent.push(r.postDataJSON().text);
   });
-  await panel.goto(panelUrl);
+  await panel.goto(opened.panelUrl);
   await page.bringToFront();
 });
 
 test.afterEach(() => context.close());
 
-/** Click the real toolbar icon while this page is in front. */
-async function clickIcon(target: Page = page) {
-  const cdp = await context.browser()!.newBrowserCDPSession();
-  const { targetInfos } = await cdp.send("Target.getTargets", { filter: [{ type: "tab" }] });
-  const tab = targetInfos.find((t) => t.url === target.url())!;
-  const id = new URL(background.url()).host;
-  await cdp.send("Extensions.triggerAction", { id, targetId: tab.targetId });
-}
-
+const clickIcon = () => clickToolbarIcon(opened, page);
 const checkPage = () => panel.getByRole("button", { name: "Check this page" }).click();
 const box = () => panel.getByRole("textbox", { name: /^Text from/ });
 const confirm = () => panel.getByRole("button", { name: "Check this text" });
@@ -94,9 +87,22 @@ test("checks the edited text with the real local API, only after confirming", as
   await expect(panel.locator(".badge")).toHaveText("!High risk", { timeout: 20_000 });
   expect(sent).toEqual([`${OFFER} Edited.`]);
 
-  // The result stays, but it is marked once the student opens another page.
-  await page.goto("http://one.test/other");
-  await expect(panel.getByRole("note")).toContainText("This is about the earlier page.");
+  // The result stays. It is marked while the student is in another tab, and not once they are back.
+  const note = panel.getByRole("note");
+  await expect(note).toHaveCount(0);
+  const otherTab = await context.newPage();
+  await otherTab.bringToFront();
+  await expect(note).toContainText("This is about the earlier page.");
+  await page.bringToFront();
+  await expect(note).toHaveCount(0);
+
+  // A reloaded page may say something else, so the note stays, also after switching tabs.
+  await page.reload();
+  await expect(note).toContainText("This is about the earlier page.");
+  await otherTab.bringToFront();
+  await page.bringToFront();
+  await panel.waitForTimeout(500);
+  await expect(note).toBeVisible();
   await panel.getByRole("button", { name: "Delete this check" }).click();
   await panel.getByRole("button", { name: "Yes, delete" }).click();
   await expect(panel.getByText(/were deleted/)).toBeVisible();

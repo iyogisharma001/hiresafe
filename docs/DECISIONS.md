@@ -321,3 +321,8 @@ Small decisions made while building, with the reason. Newest last.
 91. **Page text belongs to one tab, document and address.** If any of them changes, the preview is removed. They are
     checked again just before sending, and if we can't tell, nothing is sent. A finished result stays, marked as about
     the earlier page. A site that swaps content without changing its address can't be noticed.
+92. **The package itself is checked, not only the code.** `scripts/check_extension.py` opens the zip and fails unless
+    the permissions, the one API host, the manifest keys and the file types are exactly the expected ones. Each
+    permission was removed in turn from a test copy, and each time something the student needs stopped working.
+93. **Tests can't reach the live API.** The production build is tested in a real browser with made-up answers, and the
+    browser is started so that `railway.app` addresses can't be looked up.
