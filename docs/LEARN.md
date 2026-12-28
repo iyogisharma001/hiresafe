@@ -82,3 +82,33 @@ depend on what the host offers. Expired reports return 404 even if the clean-up 
 3. *Why hash the IP with a secret key?*
    There are only about 4 billion IPv4 addresses, so a plain hash can be reversed by trying them all. With a secret key
    that is not in the database, a leaked table shows nothing. The rows are also deleted within 2 days.
+
+## M4: Chrome extension
+
+**What was built.** A Chrome extension (Manifest V3, WXT, React). A student selects an offer, right-clicks it and sees
+the report in the side panel. "Check this page" reads the visible text of the whole page and shows it first, so the
+student can edit it or cancel. The extension has no scoring: it sends text to the same API as the website and shows the
+answer. Its types come from the same generated file, so the two can't disagree about the API.
+
+**Why this way.** The extension asks for as little as possible: four permissions and one server address. It can't read
+any website until the student clicks. Page text is tied to one tab, one document and one address. If any of them changes,
+the preview is removed, so old text is never sent as if it were new. A script opens the finished zip and fails if a
+permission was added, and CI runs it.
+
+**Testing in a real browser found a real bug:** the panel went blank after a result was removed. Newer Chrome returns a
+promise from `scrollIntoView()`, and a short arrow function passed it to React, which expected a clean-up function. The
+unit tests had missed it because the fake returned nothing, so the fake now behaves like Chrome.
+
+**Likely interview questions**
+
+1. *Why not ask for access to all websites?*
+   It would be easier, but then the extension could read every page a student opens, including email and banking.
+   `activeTab` gives access to one page, only after a click on our icon or menu item. A real-browser test showed that a click
+   inside the side panel doesn't count. So the panel asks the student to click the icon, instead of asking for more.
+2. *How does the selected text get to the side panel safely?*
+   The background script keeps it in memory and hands it over once, only to our own panel, never to a web page. It is
+   not put in storage, an address or a log. Chrome can stop the background script when it is idle, and then the text is
+   lost. The panel handles that by saying "Select the text again" instead of loading forever.
+3. *What if a student checks a second text while the first is still loading?*
+   Every check gets its own `AbortController`. Starting a new one cancels the old one, and a cancelled check can't
+   update the panel, even if its answer arrives last. A test delays the old answer on purpose to prove it.

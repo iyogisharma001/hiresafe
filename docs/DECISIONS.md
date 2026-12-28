@@ -326,3 +326,5 @@ Small decisions made while building, with the reason. Newest last.
     permission was removed in turn from a test copy, and each time something the student needs stopped working.
 93. **Tests can't reach the live API.** The production build is tested in a real browser with made-up answers, and the
     browser is started so that `railway.app` addresses can't be looked up.
+94. **The privacy page covers the extension too.** The Chrome Web Store needs a public policy and a Limited Use statement on
+    our website. `docs/STORE_LISTING.md` holds the store texts and names the file behind each privacy fact.

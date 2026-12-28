@@ -32,6 +32,16 @@ test("the privacy page matches what the code does", () => {
   expect(text).not.toMatch(/not switched on yet/);
 });
 
+test("the privacy page describes the Chrome extension", () => {
+  render(<Privacy />);
+  const text = document.body.textContent ?? "";
+  expect(text).toMatch(/only after you click/);
+  expect(text).toMatch(/not the address of the page/);
+  expect(text).toMatch(/nothing is sent until you accept/);
+  expect(text).toMatch(/until you close its panel or check something else/);
+  expect(text).toMatch(/Limited Use requirements/);
+});
+
 function csp(apiUrl: string, development = false) {
   const headers = securityHeaders(apiUrl, development);
   return Object.fromEntries(headers.map((h) => [h.key, h.value]));
