@@ -24,7 +24,8 @@ export default function Privacy() {
           make. We don&apos;t save the address itself, and the code is deleted within 2 days.
         </li>
         <li>
-          Your browser, not our server, remembers a key that lets you delete your own checks.
+          When you use this website, your browser, not our server, remembers a key that lets you
+          delete your own checks.
         </li>
       </ul>
 
@@ -67,6 +68,38 @@ export default function Privacy() {
         <li>
           You can delete a check and its feedback at any time with the &quot;Delete this
           check&quot; button on the report. This works from the browser you used to create it.
+          Checks made in the Chrome extension are deleted in the extension, as described below.
+        </li>
+      </ul>
+
+      <h2 className="text-xl font-semibold">The HireSafe Chrome extension</h2>
+      <p>Everything above also applies to checks made in the extension. In addition:</p>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>
+          It reads the text you selected, or the visible text of the page, only after you click. It
+          never reads pages in the background. When it reads a whole page, it skips form fields.
+        </li>
+        <li>
+          It sends only the text to our server, not the address of the page. The first time you
+          check selected text, you see a notice and nothing is sent until you accept. After that,
+          selected text is sent as soon as you choose &quot;Check with HireSafe&quot;.
+        </li>
+        <li>
+          For a whole page, you always see the text first. You can edit it, and nothing is sent
+          until you confirm.
+        </li>
+        <li>
+          The extension saves one thing in your browser: that you accepted the notice. It
+          doesn&apos;t save the text or the report there.
+        </li>
+        <li>
+          You can delete a check in the extension until you close its panel or check something else.
+          After that, it is deleted automatically after 30 days.
+        </li>
+        <li>
+          We use the text only to check it for warning signs. We don&apos;t sell it or use it for
+          advertising. Our use of information received from the extension complies with the Chrome
+          Web Store User Data Policy, including the Limited Use requirements.
         </li>
       </ul>
 

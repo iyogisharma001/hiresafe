@@ -34,6 +34,15 @@ try {
     Invoke-Step "web: build" { npm run build }
 } finally { Pop-Location }
 
+Push-Location (Join-Path $root "apps\extension")
+try {
+    Invoke-Step "extension: eslint" { npm run lint }
+    Invoke-Step "extension: typecheck" { npm run typecheck }
+    Invoke-Step "extension: vitest" { npm test }
+    Invoke-Step "extension: package" { npm run zip }
+    Invoke-Step "extension: check package" { py -3.12 ..\..\scripts\check_extension.py }
+} finally { Pop-Location }
+
 Push-Location $root
 try {
     Invoke-Step "contract: generated files match committed ones" {

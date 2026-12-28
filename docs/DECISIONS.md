@@ -295,3 +295,36 @@ Small decisions made while building, with the reason. Newest last.
     only from our own site, so this is an accepted gap.
 82. **Backups are kept for 6 days at most**, so a deleted report can stay in a backup that long. Restoring an old
     backup brings back reports deleted since then; the guide says how to handle that.
+
+### M4: Chrome extension
+
+83. **The selection is read from the page, not from Chrome's menu event.** The menu's `selectionText` can lose line
+    breaks, and some rules use them. The page is read once, after the click, with `activeTab` and `scripting`. If that
+    fails or takes over 2 seconds (a PDF, a blocked frame), Chrome's own text is used.
+84. **Selected text waits in memory only, for at most 60 seconds.** The panel collects it once. No `storage` permission.
+    If Chrome stops the background script first, the text is lost and the panel says "Select the text again".
+85. **Trying again never sends the text twice by accident.** Once the API has given an ID, "Try again" asks for that same
+    check. The text is sent again only when there is no check, or the check failed or was deleted.
+86. **The deletion key stays in the panel's memory.** The website can't delete checks made in the extension. The student
+    can delete from the panel until it closes or a new check starts; after that the 30-day deletion applies.
+87. **Only a production build uses the live API.** Every other build uses `localhost` and is named "HireSafe (local)".
+    The addresses are public constants in `apps/extension/lib/config.ts`, so no `.env` file is needed.
+88. **A first-use notice comes before anything is sent.** It shows the full text, where it goes, the masking and the
+    30-day deletion. Only "Check this text" sends it. The acceptance (never the text) is kept in the side panel's own
+    `localStorage`, so no `storage` permission is needed. If it can't be read, the notice is shown again.
+89. **"Check this page" needs a toolbar icon click or the right-click item first.** Tested in Chromium 161: a click in
+    the side panel doesn't give `activeTab`, and neither does Chrome's own "icon opens the panel" setting. Our icon
+    click handler does. We ask the student to click the icon instead of asking for access to all websites.
+90. **Page text is always previewed and can be edited; exactly what is in the box is sent.** Form fields, editable boxes,
+    hidden text and embedded frames are never read. Pages over 100,000 characters aren't shown; the panel asks for a
+    selection instead. Accepting a page preview doesn't count as accepting the first-use notice for selected text.
+91. **Page text belongs to one tab, document and address.** If any of them changes, the preview is removed. They are
+    checked again just before sending, and if we can't tell, nothing is sent. A finished result stays, marked as about
+    the earlier page. A site that swaps content without changing its address can't be noticed.
+92. **The package itself is checked, not only the code.** `scripts/check_extension.py` opens the zip and fails unless
+    the permissions, the one API host, the manifest keys and the file types are exactly the expected ones. Each
+    permission was removed in turn from a test copy, and each time something the student needs stopped working.
+93. **Tests can't reach the live API.** The production build is tested in a real browser with made-up answers, and the
+    browser is started so that `railway.app` addresses can't be looked up.
+94. **The privacy page covers the extension too.** The Chrome Web Store needs a public policy and a Limited Use statement on
+    our website. `docs/STORE_LISTING.md` holds the store texts and names the file behind each privacy fact.

@@ -1,0 +1,223 @@
+/* Same colours as the website. */
+:root {
+  --background: #fbfaf7;
+  --foreground: #1c1f23;
+  --muted: #4b525c;
+  --accent: #1f5f8b;
+  --line: #cbd5e1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 16px;
+  background: var(--background);
+  color: var(--foreground);
+  font: 16px/1.5 system-ui, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  /* Offers often contain very long links. */
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+p,
+ul,
+blockquote {
+  margin: 0 0 12px;
+}
+
+ul {
+  padding-left: 20px;
+}
+
+section {
+  margin-bottom: 20px;
+}
+
+a {
+  color: var(--accent);
+}
+
+button,
+.button {
+  display: inline-block;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
+button.danger {
+  border-color: #b91c1c;
+  background: transparent;
+  color: #991b1b;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.checked-text {
+  padding: 8px 12px;
+  border-left: 4px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* At most 3 lines, so the result stays in sight. */
+.checked-text p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* Hidden on screen, but read by screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.card {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+.reasons {
+  padding: 0;
+  list-style: none;
+}
+
+.reasons q {
+  background: #fef9c3;
+}
+
+.warning {
+  border: 2px solid #b91c1c;
+  background: #fef2f2;
+  color: #7f1d1d;
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 12px;
+  border: 2px solid;
+  border-radius: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.badge span {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid;
+  border-radius: 50%;
+  font-size: 14px;
+}
+
+.badge.high {
+  border-color: #b91c1c;
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+.badge.medium {
+  border-color: #b45309;
+  background: #fffbeb;
+  color: #451a03;
+}
+
+.badge.low {
+  border-color: #15803d;
+  background: #f0fdf4;
+  color: #14532d;
+}
+
+.badge.not_enough_information {
+  border-color: #64748b;
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.full-text {
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin: 4px 0;
+  padding: 8px;
+  border: 1px solid #64748b;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.check-page {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}

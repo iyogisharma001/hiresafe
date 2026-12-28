@@ -71,6 +71,39 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Chrome extension: checks, the store package, and both builds in a real browser. The production
+  # build gets made-up answers only; nothing here reaches the live API.
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/extension
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/extension/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:local
+      - run: npm run zip
+      - name: Exact permissions and files in the package
+        run: python3 ../../scripts/check_extension.py
+      - name: Start the local API
+        run: docker compose up --build -d --wait --wait-timeout 300 api worker
+      - run: npx playwright install --with-deps --no-shell chromium
+      - run: npm run e2e
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - run: docker compose down -v
+        if: always()
+
   compose:
     runs-on: ubuntu-latest
     steps:
