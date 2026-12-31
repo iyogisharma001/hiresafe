@@ -4,8 +4,10 @@ HireSafe helps Indian students check whether a job or internship offer shows com
 Paste a message and get a risk level, the lines that caused concern, what was
 checked, and what to do next.
 
-> Status: **M3 launch readiness.** Paste text and get a report made by fixed rules, with no AI. Not deployed yet; see
-> `docs/DEPLOY.md`. Uploads and website checks arrive in M2.
+> Status: **live** at https://web-production-e2b94059.up.railway.app (current state: [/status](https://web-production-e2b94059.up.railway.app/status)).
+> Paste text and get a report made by 12 fixed rules, or check text from a page with the Chrome extension
+> in `apps/extension`. An AI reading step is built but switched off until it has been tested on real offers
+> (`docs/DECISIONS.md`, decision 42). File uploads and company website checks are not built yet.
 
 ## Run it (Windows, PowerShell)
 
@@ -52,6 +54,7 @@ Evaluation (rules only, synthetic data): see `evals/README.md` and `evals/result
 | Path | What it is |
 |---|---|
 | `apps/web` | Next.js website |
+| `apps/extension` | Chrome extension (WXT, React) |
 | `services/api` | FastAPI API, Procrastinate worker, Alembic migrations |
 | `evals` | Evaluation dataset and runner (from M1) |
 | `docs` | Spec, decisions, learning notes |
